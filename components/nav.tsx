@@ -40,7 +40,7 @@ function active(path: string, href: string) {
 export function Nav({ links }: { links: NavLink[] }) {
   const path = usePathname();
   return (
-    <nav className="flex gap-0.5 overflow-x-auto px-3 pb-3 lg:flex-col lg:overflow-visible lg:p-0">
+    <nav className="flex gap-0.5 overflow-x-auto px-3 pb-3 lg:min-h-0 lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:p-0">
       {links.map(([href, label, icon, count]) => {
         const Icon = icons[icon];
         const on = active(path, href);
