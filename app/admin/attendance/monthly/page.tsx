@@ -7,6 +7,7 @@ import { fmtTime, todayIn } from "@/lib/util";
 import { AutoForm } from "@/components/auto-form";
 import { PageHeader } from "@/components/shell";
 import { PersonSelect } from "@/components/person-select";
+import { PeopleChip } from "@/components/people-chip";
 
 export const metadata = { title: "Monthly attendance" };
 
@@ -15,6 +16,8 @@ const TONE: Record<Code, string> = {
   P: "bg-green-soft text-green", W: "bg-blue-soft text-blue", A: "bg-red-soft text-red", L: "bg-amber-soft text-amber",
   H: "bg-surface-2 text-muted", OFF: "bg-surface-2 text-muted", "": "",
 };
+const DOT: Partial<Record<Code, string>> = { P: "bg-green", W: "bg-blue" };
+const fmtDay = (d: string) => new Date(d + "T00:00:00Z").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const LEGEND: [Code, string][] = [["P", "Present"], ["W", "Work from home"], ["A", "Absent"], ["L", "Leave"], ["H", "Holiday"], ["OFF", "Off day"]];
 
 // Month grid: one row per person, one column per day, with totals. RLS scopes rows (manager: own dept, branch head + HR: own office).
@@ -67,14 +70,14 @@ export default async function Monthly({ searchParams }: { searchParams: Promise<
     const tot = { P: 0, L: 0, H: 0, A: 0, OFF: 0 };
     const cells = days.map((d) => {
       const r = mine?.get(d);
-      let code: Code = "", tip = "";
+      let code: Code = "", tip = "", tin = "", tout = "";
       if ((p.joined_on && d < p.joined_on) || (p.exit_date && d > p.exit_date)) code = "";
-      else if (r) { code = r.mode === "wfh" ? "W" : "P"; tip = `In ${fmtTime(r.check_in_at, tz)} · Out ${fmtTime(r.check_out_at, tz)}${r.late ? " · Late" : ""}`; tot.P++; }
+      else if (r) { code = r.mode === "wfh" ? "W" : "P"; tin = fmtTime(r.check_in_at, tz); tout = fmtTime(r.check_out_at, tz); tip = `In ${tin} · Out ${tout}${r.late ? " · Late" : ""}`; tot.P++; }
       else if (hol.has(d)) { code = "H"; tot.H++; }
       else if (!workDays.includes(isoDow(d))) { code = "OFF"; tot.OFF++; }
       else if (leaves?.some((l) => l.employee_id === p.id && l.start_date <= d && l.end_date >= d)) { code = "L"; tot.L++; }
       else if (d < today) { code = "A"; tot.A++; }
-      return { d, code, tip, late: !!r?.late };
+      return { d, code, tip, tin, tout, late: !!r?.late };
     });
     return { p, cells, tot };
   });
@@ -126,7 +129,12 @@ export default async function Monthly({ searchParams }: { searchParams: Promise<
                   </td>
                   {cells.map((c) => (
                     <td key={c.d} className="border-b border-line p-0.5 text-center" title={c.tip || undefined}>
-                      {c.code && <span className={`block rounded py-1.5 font-medium ${TONE[c.code]} ${c.late ? "ring-1 ring-amber ring-inset" : ""}`}>{c.code === "W" ? "WFH" : c.code}</span>}
+                      {c.code && (() => {
+                        const cls = `block rounded py-1.5 font-medium ${TONE[c.code]} ${c.late ? "ring-1 ring-amber ring-inset" : ""}`;
+                        const text = c.code === "W" ? "WFH" : c.code;
+                        // P / WFH days open a dialog with check-in and check-out; other codes have no times
+                        return c.tin ? <PeopleChip className={cls} label={text} date={`${p.full_name} · ${fmtDay(c.d)}${c.late ? " · Late" : ""}`} dot={DOT[c.code] ?? ""} people={[{ name: p.full_name, in: c.tin, out: c.tout }]} /> : <span className={cls}>{text}</span>;
+                      })()}
                     </td>
                   ))}
                   {([tot.P, tot.L, tot.H, tot.A, tot.OFF]).map((n, i) => <td key={i} className="border-b border-l border-line px-1 text-center font-medium first:border-l-0">{n}</td>)}
@@ -138,7 +146,7 @@ export default async function Monthly({ searchParams }: { searchParams: Promise<
         </section>
         <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
           {LEGEND.map(([c, t]) => <li key={c} className="flex items-center gap-1.5"><span className={`rounded px-1.5 py-0.5 font-medium ${TONE[c]}`}>{c === "W" ? "WFH" : c}</span>{t}</li>)}
-          <li className="flex items-center gap-1.5"><span className="rounded bg-green-soft px-1.5 py-0.5 font-medium text-green ring-1 ring-amber ring-inset">P</span>Late (hover a day for times)</li>
+          <li className="flex items-center gap-1.5"><span className="rounded bg-green-soft px-1.5 py-0.5 font-medium text-green ring-1 ring-amber ring-inset">P</span>Late (click a day for times)</li>
         </ul>
       </div>
     </>

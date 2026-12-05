@@ -3,7 +3,7 @@ import { db } from "@/lib/supabase";
 import { DEFAULT_TZ, fmtDate, fmtTime, todayIn } from "@/lib/util";
 import { calView, daysWithin, eachDay, isoDow, onShift, pageOf, shiftDay, validDay } from "@/lib/calendar";
 import Link from "next/link";
-import { Building2, CalendarDays, ChartColumn, Check, ClockAlert, Download, House, Palmtree, Pencil, Plus, Save, Trash2, Table2, TriangleAlert, UserX, X } from "lucide-react";
+import { Building2, CalendarDays, ChartColumn, Check, ChevronDown, ClockAlert, Download, House, Palmtree, Pencil, Plus, Save, Trash2, Table2, TriangleAlert, UserX, X } from "lucide-react";
 import { ActionForm } from "@/components/action-form";
 import { Avatar } from "@/components/avatar";
 import { AutoForm } from "@/components/auto-form";
@@ -46,13 +46,25 @@ export default async function AdminAttendance({ searchParams }: PageProps<"/admi
       if ((data?.length ?? 0) < 1000) return all;
     }
   };
+  // regularization filters (own params, so the calendar filters stay separate); inner join so the limit applies after filtering
+  const EMP = "employee:employees!regularizations_employee_id_fkey!inner(full_name, avatar_url, office_id, department_id)";
+  const roffice = me.role === "admin" && sp.roffice ? String(sp.roffice) : null;
+  const rdept = sp.rdept ? String(sp.rdept) : null;
+  const { data: depts } = await sb.from("departments").select("id, name, office_id").order("name");
+  const deptIds = (depts ?? []).filter((d) => d.name === rdept).map((d) => d.id);
+  const regQ = () => {
+    let q = sb.from("regularizations").select(`*, ${EMP}`);
+    if (roffice) q = q.eq("employee.office_id", roffice);
+    if (rdept) q = q.in("employee.department_id", deptIds);
+    return q;
+  };
   const [{ data: people }, { data: offices }, { data: rows }, { data: leaves }, { data: regs, error: regsError }, { data: regDone }, monthAtt, { data: monthLeaves }] = await Promise.all([
     emps,
     sb.from("offices").select("id, name, timezone").order("name"),
     sb.from("attendance_report").select("*").in("date", date === today ? [date, shiftDay(date, -1)] : [date]),
     sb.from("leave_requests").select("employee_id, type:leave_types(name)").eq("status", "approved").lte("start_date", date).gte("end_date", date),
-    sb.from("regularizations").select("*, employee:employees!regularizations_employee_id_fkey(full_name, avatar_url, office_id)").eq("status", "pending").neq("employee_id", me.id).order("date"),
-    sb.from("regularizations").select("*, employee:employees!regularizations_employee_id_fkey(full_name, avatar_url, office_id)").neq("status", "pending").order("reviewed_at", { ascending: false }).limit(25),
+    regQ().eq("status", "pending").neq("employee_id", me.id).order("date"),
+    regQ().neq("status", "pending").order("reviewed_at", { ascending: false }).limit(25),
     monthRows(),
     sb.from("leave_requests").select("employee_id, start_date, end_date, employee:employees!leave_requests_employee_id_fkey(office_id)").eq("status", "approved").lte("start_date", to).gte("end_date", from),
   ]);
@@ -115,9 +127,27 @@ export default async function AdminAttendance({ searchParams }: PageProps<"/admi
 
       {regsError && <p className="text-sm text-red" role="alert">Couldn&apos;t load regularization requests: {regsError.message}</p>}
 
+      {(!!regs?.length || !!regDone?.length || roffice || rdept) && (
+      <details open={!!(roffice || rdept)} className="card group">
+        <summary className="h2 mb-0 flex cursor-pointer list-none items-center gap-2"><ClockAlert /> Regularizations{!!regs?.length && <span className="badge badge-amber">{regs.length} pending</span>}<ChevronDown className="ml-auto size-4 text-muted transition-transform group-open:rotate-180" /></summary>
+        <div className="mt-4 space-y-6">
+          <AutoForm className="flex flex-wrap items-center gap-2">
+            {Object.entries({ date, view, at, ...(emp ? { emp } : {}), ...(office ? { office } : {}) }).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
+            {me.role === "admin" && (
+              <select name="roffice" defaultValue={roffice ?? ""} className="input w-auto" aria-label="Regularization office">
+                <option value="">All offices</option>
+                {offices?.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+              </select>
+            )}
+            <select name="rdept" defaultValue={rdept ?? ""} className="input w-auto" aria-label="Regularization department">
+              <option value="">All departments</option>
+              {[...new Set((depts ?? []).filter((d) => !roffice || d.office_id === roffice).map((d) => d.name))].map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+          </AutoForm>
+          {!regs?.length && !regDone?.length && <p className="text-sm text-muted">No regularizations match.</p>}
       {!!regs?.length && (
-        <section className="card">
-          <h2 className="h2"><ClockAlert /> Regularization requests</h2>
+        <section>
+          <h3 className="mb-2 font-medium">Requests</h3>
           <ul className="divide-y divide-line">
             {regs.map((r) => {
               const tz = tzOf(r.employee?.office_id ?? null);
@@ -149,8 +179,8 @@ export default async function AdminAttendance({ searchParams }: PageProps<"/admi
       )}
 
       {!!regDone?.length && (
-        <section className="card overflow-x-auto">
-          <h2 className="h2"><ClockAlert /> Reviewed regularizations</h2>
+        <section className="overflow-x-auto">
+          <h3 className="mb-2 font-medium">Reviewed</h3>
           <table className="table">
             <thead><tr><th>Employee</th><th>Date</th><th>In - Out</th><th>Reason</th><th>Status</th><th>Note</th></tr></thead>
             <tbody>
@@ -170,6 +200,9 @@ export default async function AdminAttendance({ searchParams }: PageProps<"/admi
             </tbody>
           </table>
         </section>
+      )}
+        </div>
+      </details>
       )}
 
       <section className="card">

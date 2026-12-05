@@ -77,7 +77,9 @@ export function Calendar({
               {num}
               <span className="mt-1 hidden flex-col gap-0.5 sm:flex">
                 {lines.slice(0, MAX).map((l) => chip(l, `block truncate rounded px-1.5 py-0.5 ${CHIP[l.tone ?? "muted"]}`))}
-                {lines.length > MAX && <span className="px-1.5 text-muted">+{lines.length - MAX} more</span>}
+                {lines.length > MAX && (modal && c.href
+                  ? <Link href={c.href} className="px-1.5 text-muted hover:text-text hover:underline">+{lines.length - MAX} more</Link>
+                  : <span className="px-1.5 text-muted">+{lines.length - MAX} more</span>)}
               </span>
               <span className="mt-1 flex flex-wrap gap-0.5 sm:hidden">
                 {lines.slice(0, 6).map((l, i) => <span key={i} className={`size-1.5 rounded-full ${DOT[l.tone ?? "muted"]}`} />)}
