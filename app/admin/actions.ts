@@ -1,6 +1,6 @@
 "use server";
 
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { clerkClient } from "@clerk/nextjs/server";
 import { requireAdmin, requireStaff, type Role } from "@/lib/me";
@@ -241,6 +241,37 @@ export async function changeAccountEmail(fd: FormData) {
     old: { email: emp.email }, new: { email },
   });
   done();
+}
+
+// Admin + HR (own office, never admins) set a new password on a signed-up account, optionally emailing the sign-in email + password.
+// Blank password + email ticked = generate one. Other sessions are signed out. The password is never stored or logged; the audit row only records that it changed.
+export async function resetPassword(fd: FormData) {
+  const me = await requireStaff();
+  if (me.role !== "admin" && me.role !== "hr") return "Not allowed";
+  const id = str(fd, "id");
+  if (!id) return "Missing employee";
+  if (id === me.id) return "Change your own password from your account menu";
+  const typed = str(fd, "password");
+  const send = str(fd, "send") === "on";
+  if (!typed && !send) return "Type a password, or tick the email box to generate one and send it";
+  const password = typed ?? randomBytes(12).toString("base64url"); // generated only when it is emailed, so it is never lost
+  if (password.length < 8 || password.length > 72) return "Password must be 8 to 72 characters";
+
+  const sb = adminDb();
+  const { data: emp } = await sb.from("employees").select("email, full_name, clerk_user_id, office_id, role, active").eq("id", id).maybeSingle();
+  if (!emp || emp.role === "admin" || (me.role === "hr" && emp.office_id !== me.office_id)) return "Not allowed";
+  if (!emp.clerk_user_id) return "They haven't signed up yet, so there is no password to set";
+  try {
+    await (await clerkClient()).users.updateUser(emp.clerk_user_id, { password, signOutOfOtherSessions: true });
+  } catch (e) {
+    return `Couldn't change the password: ${(e as Error).message}`;
+  }
+  await sb.from("audit_log").insert({ actor_id: me.id, employee_id: id, action: "update", table_name: "employees", row_id: id, reason: "Password reset", old: null, new: { password: "changed" } });
+  done();
+  if (!send) return;
+  const err = await mail(emp.email, "Your Open Box Ventures sign-in details",
+    `Hi ${emp.full_name.split(" ")[0]},\n\nYour password was reset by the admin team. Sign in here: ${SITE_URL}/sign-in\n\nEmail: ${emp.email}\nPassword: ${password}\n\nPlease change it after signing in. Don't share this email.\n\nOpen Box Ventures LLP`);
+  if (err) return `Password changed, but the email failed: ${err}. Set the password again and resend.`;
 }
 
 // Admin + HR (own office) edit someone's personal details. A reason is required and lands in the audit log.

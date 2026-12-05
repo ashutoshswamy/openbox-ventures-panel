@@ -3,7 +3,7 @@ import { clerkClient } from "@clerk/nextjs/server";
 import { staffPage, type Role } from "@/lib/me";
 import { adminDb, db } from "@/lib/supabase";
 import { fmtDate, todayIn } from "@/lib/util";
-import { Archive, Ban, ChevronDown, Download, ClipboardList, FolderLock, Hourglass, Landmark, LockOpen, Mail, MailCheck, RotateCw, Save, Search, Send, ShieldCheck, Upload, UserCheck, UserCog, UserPlus, Users, UserX } from "lucide-react";
+import { Archive, Ban, ChevronDown, Download, ClipboardList, FolderLock, Hourglass, KeyRound, Landmark, LockOpen, Mail, MailCheck, RotateCw, Save, Search, Send, ShieldCheck, Upload, UserCheck, UserCog, UserPlus, Users, UserX } from "lucide-react";
 import { ActionForm } from "@/components/action-form";
 import { PhoneInput } from "@/components/phone-input";
 import { Avatar } from "@/components/avatar";
@@ -16,7 +16,7 @@ import { CompletionLink, CompletionLinkAll } from "@/components/completion-link"
 import { type Bank, BankForm } from "@/components/bank-form";
 import { allowBankEdit } from "@/app/profile/bank-actions";
 import { CATEGORIES, type Doc, DocumentList } from "@/components/documents";
-import { changeAccountEmail, editPersonalDetails, inviteEmployee, resendInvite, setActive, updateEmployee, uploadDocument } from "../actions";
+import { changeAccountEmail, resetPassword, editPersonalDetails, inviteEmployee, resendInvite, setActive, updateEmployee, uploadDocument } from "../actions";
 
 export const metadata = { title: "Employees" };
 
@@ -351,6 +351,18 @@ export default async function Employees({ searchParams }: PageProps<"/admin/empl
                         </section>
                       ) : (
                         <p className="text-sm text-muted">Account email: <b className="font-medium text-text">{e.email}</b></p>
+                      )}
+                      {e.clerk_user_id && r !== "admin" && e.id !== me.id && (isAdmin || e.office_id === me.office_id) && (
+                        <section className="rounded-xl border border-line bg-surface p-4">
+                          <h3 className="h2"><KeyRound /> Password</h3>
+                          <p className="mb-3 text-sm text-muted">Sets a new password and signs them out of other devices. Emailing sends their sign-in email and the new password in plain text, so ask them to change it after signing in.</p>
+                          <ActionForm action={resetPassword} success="Password changed" className="grid gap-3 sm:grid-cols-2">
+                            <input type="hidden" name="id" value={e.id} />
+                            <label className="field">New password<input name="password" type="text" minLength={8} maxLength={72} autoComplete="off" placeholder="Leave blank to generate (needs email ticked)" className="input" /></label>
+                            <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" name="send" defaultChecked /> Email {e.full_name.split(" ")[0]} their sign-in details</label>
+                            <div className="sm:col-span-2"><button className="btn btn-primary"><KeyRound /> Set password</button></div>
+                          </ActionForm>
+                        </section>
                       )}
                       {e.clerk_user_id && r !== "admin" && (
                         <section className="rounded-xl border border-line bg-surface p-4">
