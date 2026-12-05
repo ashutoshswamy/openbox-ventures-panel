@@ -2,10 +2,10 @@ import { adminPage } from "@/lib/me";
 import { db } from "@/lib/supabase";
 import { fmtDate } from "@/lib/util";
 import Link from "next/link";
-import { ArrowLeft, CalendarClock, ChevronDown, PartyPopper, Plus, Save, Tag, Trash2, Upload } from "lucide-react";
+import { ArrowLeft, ChevronDown, PartyPopper, Plus, Save, Tag, Trash2, Upload } from "lucide-react";
 import { ActionForm } from "@/components/action-form";
 import { PageHeader } from "@/components/shell";
-import { closeYear, deleteHoliday, saveHoliday, saveLeaveType } from "../../actions";
+import { deleteHoliday, saveHoliday, saveLeaveType } from "../../actions";
 import { importHolidays } from "./holiday-actions";
 
 export const metadata = { title: "Leave policy" };
@@ -27,7 +27,6 @@ function TypeForm({ t }: { t?: LeaveType }) {
           <option value="monthly">Monthly (quota ÷ 12)</option>
         </select>
       </label>
-      <label className="field">Max carry forward<input name="carry_forward_max" type="number" step="0.5" min={0} defaultValue={t?.carry_forward_max ?? 0} className="input" /></label>
       <label className="field">Doc required after (days)<input name="doc_required_after_days" type="number" min={0} defaultValue={t?.doc_required_after_days ?? ""} placeholder="never" className="input" /></label>
       <div className="flex flex-wrap gap-x-5 gap-y-2 sm:col-span-2 lg:col-span-3">
         <label className="check"><input type="checkbox" name="paid" defaultChecked={t?.paid ?? true} /> Paid (balance enforced)</label>
@@ -43,16 +42,15 @@ export default async function LeavePolicy() {
   await adminPage();
   const sb = db();
   const year = new Date().getFullYear();
-  const [{ data: types }, { data: holidays }, { data: offices }, { count: carried }] = await Promise.all([
+  const [{ data: types }, { data: holidays }, { data: offices }] = await Promise.all([
     sb.from("leave_types").select("*").order("name"),
     sb.from("holidays").select("*, office:offices(name)").gte("date", `${year}-01-01`).order("date"),
     sb.from("offices").select("id, name").order("name"),
-    sb.from("leave_carry_forward").select("*", { count: "exact", head: true }).eq("year", year),
   ]);
 
   return (
     <>
-    <PageHeader title="Leave policy" sub="Leave types, yearly quotas, holidays and year-end carry forward.">
+    <PageHeader title="Leave policy" sub="Leave types, yearly quotas, holidays. Paid leave: one day per month, no carry forward.">
       <Link href="/admin/leave" className="btn"><ArrowLeft /> Requests</Link>
     </PageHeader>
     <div className="max-w-5xl space-y-6">
@@ -64,7 +62,6 @@ export default async function LeavePolicy() {
               <span className="mr-2 font-semibold">{t.name}</span>
               <span className="badge badge-teal tabular-nums">{Number(t.yearly_quota)} days / year</span>
               <span className="badge">{t.accrual === "monthly" ? "Monthly credit" : "Credited yearly"}</span>
-              {Number(t.carry_forward_max) > 0 && <span className="badge">Carry up to {Number(t.carry_forward_max)}</span>}
               {!t.paid && <span className="badge badge-amber">Unpaid</span>}
               {!t.active && <span className="badge">Inactive</span>}
               <ChevronDown className="ml-auto size-5 text-muted transition-transform group-open:rotate-180" />
@@ -115,17 +112,6 @@ export default async function LeavePolicy() {
         </details>
       </section>
 
-      <section className="card space-y-4">
-        <h2 className="h2 mb-0"><CalendarClock /> Close year</h2>
-        <p className="text-sm text-muted">
-          Carries each employee&apos;s unused balance (capped per type) into the next year. Safe to re-run.
-          {carried ? ` ${carried} carry-forward balances exist for ${year}.` : ""}
-        </p>
-        <ActionForm action={closeYear} confirm="Carry forward balances now?" className="flex gap-2">
-          <input type="number" name="year" defaultValue={year - 1} className="input w-28" />
-          <button className="btn">Carry forward</button>
-        </ActionForm>
-      </section>
     </div>
     </>
   );

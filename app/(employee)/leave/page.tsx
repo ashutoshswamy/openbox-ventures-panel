@@ -47,7 +47,7 @@ export default async function Leave({ searchParams }: PageProps<"/leave">) {
 
   return (
     <>
-      <PageHeader title="Leave" sub={`Balances for ${new Date().getFullYear()}. Weekly offs and holidays are excluded automatically.`} />
+      <PageHeader title="Leave" sub={`One paid leave per month, not carried forward. For more, choose LOP or WFH. Weekly offs and holidays are excluded automatically.`} />
       <div className="space-y-6">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {balances?.map((b) => (
@@ -122,7 +122,7 @@ export default async function Leave({ searchParams }: PageProps<"/leave">) {
                 <select name="leave_type_id" required className="input">
                   {types?.map((t) => (
                     <option key={t.id} value={t.id}>
-                      {t.name}{t.paid ? " - max 1 day" : ""}{t.doc_required_after_days != null ? ` - document needed over ${t.doc_required_after_days} days` : ""}
+                      {t.name}{t.paid ? " - 1 day per month" : ""}{t.doc_required_after_days != null ? ` - document needed over ${t.doc_required_after_days} days` : ""}
                     </option>
                   ))}
                 </select>

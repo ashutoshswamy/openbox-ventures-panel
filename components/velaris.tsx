@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 // Animated WebGL simplex-noise gradient with vignette and film grain.
 const vertexShaderGLSL = `
@@ -84,29 +84,48 @@ void main() {
 }
 `;
 
-// Zinc monochrome to match the site palette (globals.css): color is reserved for status.
+// Fallback until the theme is read (and when WebGL/DOM vars are missing): zinc monochrome.
 const ZINC = ["#71717a", "#3f3f46", "#27272a", "#09090b"];
 
-const hexToRgb = (hex: string): [number, number, number] => {
-  const h = hex.replace("#", "");
-  return [parseInt(h.slice(0, 2), 16) / 255, parseInt(h.slice(2, 4), 16) / 255, parseInt(h.slice(4, 6), 16) / 255];
+type Rgb = [number, number, number];
+const rgb = (hex: string): Rgb => {
+  const h = hex.trim().replace("#", "");
+  return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)) as Rgb;
 };
+const hex = (c: Rgb) => "#" + c.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("");
+const mix = (a: string, b: string, t: number) => { const [x, y] = [rgb(a), rgb(b)]; return hex(x.map((v, i) => v + (y[i] - v) * t) as Rgb); };
+
+// Panel colours from the active theme (--primary / --bg set by globals.css, data-theme on <html>). Always a dark panel: white text sits on it.
+function themePalette(): string[] {
+  const css = getComputedStyle(document.documentElement);
+  const primary = css.getPropertyValue("--primary"), bg = css.getPropertyValue("--bg");
+  if (!/^\s*#[0-9a-f]{6}\s*$/i.test(primary + "") || !/^\s*#[0-9a-f]{6}\s*$/i.test(bg + "")) return ZINC;
+  if (document.documentElement.dataset.scheme === "dark") return [mix(primary, bg, 0.55), mix(primary, bg, 0.75), mix(primary, bg, 0.88), bg];
+  return [mix(primary, "#ffffff", 0.35), primary, mix(primary, "#000000", 0.3), mix(primary, "#000000", 0.6)];
+}
+
+const hexToRgb = (h: string): Rgb => rgb(h).map((v) => v / 255) as Rgb;
 
 export function Velaris({
-  bg = "#09090b",
-  colors = ZINC,
   speed = 2,
   grain = 0.3,
   className = "",
   children,
 }: {
-  bg?: string;
-  colors?: string[]; // pass a stable (module-level) array, a new one each render restarts the GL setup
   speed?: number;
   grain?: number;
   className?: string;
   children?: React.ReactNode;
 }) {
+  const [colors, setColors] = useState(ZINC);
+  const bg = colors[3];
+  useEffect(() => {
+    const sync = () => setColors(themePalette());
+    sync();
+    const mo = new MutationObserver(sync);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => mo.disconnect();
+  }, []);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -114,7 +133,7 @@ export function Velaris({
     const canvas = canvasRef.current;
     const container = containerRef.current;
     const gl = canvas?.getContext("webgl");
-    if (!canvas || !container || !gl) return; // no WebGL: bg-[#09090b] fallback on the container shows
+    if (!canvas || !container || !gl) return; // no WebGL: themed background on the container shows
 
     const shader = (type: number, src: string) => {
       const s = gl.createShader(type)!;
@@ -167,7 +186,7 @@ export function Velaris({
   }, [bg, colors, speed, grain]);
 
   return (
-    <div ref={containerRef} className={`relative overflow-hidden bg-[#09090b] ${className}`}>
+    <div ref={containerRef} className={`relative overflow-hidden ${className}`} style={{ background: bg }}>
       <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 size-full" />
       <div className="relative z-10 size-full">{children}</div>
     </div>
