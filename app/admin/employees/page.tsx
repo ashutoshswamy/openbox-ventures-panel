@@ -3,7 +3,7 @@ import { clerkClient } from "@clerk/nextjs/server";
 import { staffPage, type Role } from "@/lib/me";
 import { adminDb, db } from "@/lib/supabase";
 import { fmtDate, todayIn } from "@/lib/util";
-import { Archive, Ban, ChevronDown, Download, ClipboardList, FolderLock, Hourglass, Landmark, LockOpen, MailCheck, RotateCw, Save, Search, Send, ShieldCheck, Upload, UserCheck, UserCog, UserPlus, Users, UserX } from "lucide-react";
+import { Archive, Ban, ChevronDown, Download, ClipboardList, FolderLock, Hourglass, Landmark, LockOpen, Mail, MailCheck, RotateCw, Save, Search, Send, ShieldCheck, Upload, UserCheck, UserCog, UserPlus, Users, UserX } from "lucide-react";
 import { ActionForm } from "@/components/action-form";
 import { PhoneInput } from "@/components/phone-input";
 import { Avatar } from "@/components/avatar";
@@ -16,7 +16,7 @@ import { CompletionLink, CompletionLinkAll } from "@/components/completion-link"
 import { type Bank, BankForm } from "@/components/bank-form";
 import { allowBankEdit } from "@/app/profile/bank-actions";
 import { CATEGORIES, type Doc, DocumentList } from "@/components/documents";
-import { editPersonalDetails, inviteEmployee, resendInvite, setActive, updateEmployee, uploadDocument } from "../actions";
+import { changeAccountEmail, editPersonalDetails, inviteEmployee, resendInvite, setActive, updateEmployee, uploadDocument } from "../actions";
 
 export const metadata = { title: "Employees" };
 
@@ -337,6 +337,20 @@ export default async function Employees({ searchParams }: PageProps<"/admin/empl
                           <p className="mb-3 text-sm text-muted">Still to fill in: {[!profileOf(e.id) && "personal details", !hasBank(e.id) && "bank account"].filter(Boolean).join(" and ")}. They finish it after signing in with their own account.</p>
                           <CompletionLink id={e.id} missing={!profileOf(e.id) && !hasBank(e.id) ? "details" : !profileOf(e.id) ? "personal details" : "bank details"} />
                         </section>
+                      )}
+                      {(isAdmin || (r !== "admin" && e.office_id === me.office_id)) && e.id !== me.id ? (
+                        <section className="rounded-xl border border-line bg-surface p-4">
+                          <h3 className="h2"><Mail /> Account email</h3>
+                          <p className="mb-3 text-sm text-muted">The email {e.full_name.split(" ")[0]} signs in with{e.clerk_user_id ? "" : " (invite sent here, not signed up yet)"}: <b className="font-medium text-text">{e.email}</b>. Not the personal or company mailbox fields in their details.</p>
+                          <ActionForm action={changeAccountEmail} keep success="Email changed" className="grid gap-3 sm:grid-cols-2">
+                            <input type="hidden" name="id" value={e.id} />
+                            <label className="field">New sign-in email<input name="email" type="email" required maxLength={254} className="input" /></label>
+                            <label className="field">Reason<input name="reason" required minLength={5} maxLength={500} placeholder="e.g. Moved to the new company mailbox" className="input" /></label>
+                            <div className="sm:col-span-2"><button className="btn btn-primary"><Save /> Change email</button></div>
+                          </ActionForm>
+                        </section>
+                      ) : (
+                        <p className="text-sm text-muted">Account email: <b className="font-medium text-text">{e.email}</b></p>
                       )}
                       {e.clerk_user_id && r !== "admin" && (
                         <section className="rounded-xl border border-line bg-surface p-4">

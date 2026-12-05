@@ -130,7 +130,7 @@ export default async function Monthly({ searchParams }: { searchParams: Promise<
                   {cells.map((c) => (
                     <td key={c.d} className="border-b border-line p-0.5 text-center" title={c.tip || undefined}>
                       {c.code && (() => {
-                        const cls = `block rounded py-1.5 font-medium ${TONE[c.code]} ${c.late ? "ring-1 ring-amber ring-inset" : ""}`;
+                        const cls = `block rounded py-1.5 text-center! font-medium ${TONE[c.code]} ${c.late ? "ring-1 ring-amber ring-inset" : ""}`;
                         const text = c.code === "W" ? "WFH" : c.code;
                         // P / WFH days open a dialog with check-in and check-out; other codes have no times
                         return c.tin ? <PeopleChip className={cls} label={text} date={`${p.full_name} · ${fmtDay(c.d)}${c.late ? " · Late" : ""}`} dot={DOT[c.code] ?? ""} people={[{ name: p.full_name, in: c.tin, out: c.tout }]} /> : <span className={cls}>{text}</span>;

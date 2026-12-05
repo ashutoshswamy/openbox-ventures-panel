@@ -198,6 +198,51 @@ export async function updateEmployee(fd: FormData) {
   done();
 }
 
+// Admin + HR (own office, never admins) change the sign-in email of an account. Reason required, audited.
+// DB first (unique check), then Clerk (new verified primary, old one removed); a Clerk failure rolls the DB back.
+export async function changeAccountEmail(fd: FormData) {
+  const me = await requireStaff();
+  if (me.role !== "admin" && me.role !== "hr") return "Not allowed";
+  const id = str(fd, "id");
+  const email = str(fd, "email")?.toLowerCase();
+  const reason = str(fd, "reason");
+  if (!id) return "Missing employee";
+  if (id === me.id) return "You can't change your own sign-in email";
+  if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "Enter a valid email";
+  if (!reason || reason.length < 5) return "Give a reason for the change (at least 5 characters)";
+  if (reason.length > 500) return "Reason is too long";
+
+  const sb = adminDb();
+  const { data: emp } = await sb.from("employees").select("email, clerk_user_id, office_id, role").eq("id", id).maybeSingle();
+  if (!emp || emp.role === "admin" || (me.role === "hr" && emp.office_id !== me.office_id)) return "Not allowed";
+  if (emp.email === email) return "Nothing changed";
+
+  const { error } = await sb.from("employees").update({ email }).eq("id", id);
+  if (error) return error.code === "23505" ? "Another employee already uses this email" : error.message;
+  try {
+    const clerk = await clerkClient();
+    if (emp.clerk_user_id) {
+      const user = await clerk.users.getUser(emp.clerk_user_id);
+      const old = user.primaryEmailAddressId;
+      await clerk.emailAddresses.createEmailAddress({ userId: user.id, emailAddress: email, verified: true, primary: true });
+      if (old) await clerk.emailAddresses.deleteEmailAddress(old);
+    } else {
+      // not signed up yet: move the pending invite to the new address
+      const { data: pending } = await clerk.invitations.getInvitationList({ query: emp.email, status: "pending" });
+      await Promise.all(pending.map((i) => clerk.invitations.revokeInvitation(i.id)));
+      await invite(email);
+    }
+  } catch (e) {
+    await sb.from("employees").update({ email: emp.email }).eq("id", id);
+    return `Couldn't change the email: ${(e as Error).message}`;
+  }
+  await sb.from("audit_log").insert({
+    actor_id: me.id, employee_id: id, action: "update", table_name: "employees", row_id: id, reason,
+    old: { email: emp.email }, new: { email },
+  });
+  done();
+}
+
 // Admin + HR (own office) edit someone's personal details. A reason is required and lands in the audit log.
 // Server key on purpose: employee_profiles RLS lets HR see nothing, so scope is checked here.
 export async function editPersonalDetails(fd: FormData) {

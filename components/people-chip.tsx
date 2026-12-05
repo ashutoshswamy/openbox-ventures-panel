@@ -1,11 +1,11 @@
 "use client";
 
-import { useRef } from "react";
+import { Fragment, useRef } from "react";
 import { X } from "lucide-react";
 import { tintFor } from "@/components/avatar";
 import { initials } from "@/lib/util";
 
-export type Person = { name: string; in?: string; out?: string };
+export type Person = { name: string; in?: string; out?: string; group?: string }; // group → heading shown above the first person of each group (used by "+n more")
 
 // Calendar chip that opens a modal listing people for that day (present / late / on leave / absent), with check-in and check-out times when known.
 export function PeopleChip({ className, label, date, dot, people }: { className: string; label: string; date: string; dot: string; people: Person[] }) {
@@ -34,15 +34,16 @@ export function PeopleChip({ className, label, date, dot, people }: { className:
           </div>
         )}
         <ul className="max-h-[60vh] divide-y divide-line overflow-y-auto">
-          {people.map((p, i) => (
-            <li key={i} className={`grid items-center gap-3 px-5 py-2.5 text-sm ${timed ? "grid-cols-[1fr_5.5rem_6.5rem]" : "grid-cols-1"}`}>
+          {people.map((p, i) => (<Fragment key={i}>
+            {p.group && p.group !== people[i - 1]?.group && <li className="bg-surface-2/60 px-5 py-1.5 text-xs font-medium text-muted">{p.group}</li>}
+            <li className={`grid items-center gap-3 px-5 py-2.5 text-sm ${timed ? "grid-cols-[1fr_5.5rem_6.5rem]" : "grid-cols-1"}`}>
               <span className="flex min-w-0 items-center gap-2.5">
                 <span className={`grid size-8 shrink-0 place-items-center rounded-full text-xs font-semibold ${tintFor(p.name)}`}>{initials(p.name)}</span>
                 <span className="truncate font-medium">{p.name}</span>
               </span>
               {timed && <><span className="text-right tabular-nums">{time(p.in)}</span><span className="text-right tabular-nums">{time(p.out)}</span></>}
             </li>
-          ))}
+          </Fragment>))}
         </ul>
         <div className="border-t border-line bg-surface-2/60 px-5 py-2 text-xs text-muted">{people.length} {people.length === 1 ? "person" : "people"}</div>
       </dialog>
