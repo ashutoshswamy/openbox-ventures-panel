@@ -79,3 +79,39 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
     </div>
   );
 }
+
+// Accent colour: independent of light / dark. Saved in localStorage; absent = the default zinc palette (see globals.css).
+const ACCENTS = [["", "Zinc", "#52525b"], ["indigo", "Indigo", "#4f46e5"], ["emerald", "Emerald", "#047857"], ["rose", "Rose", "#e11d48"], ["amber", "Amber", "#b45309"], ["sky", "Sky", "#0369a1"]] as const;
+
+function readAccent() {
+  try { return localStorage.getItem("accent") ?? ""; } catch { return ""; }
+}
+
+export function AccentPicker({ className = "" }: { className?: string }) {
+  const accent = useSyncExternalStore(subscribe, readAccent, () => null);
+
+  const pick = (a: string) => {
+    try { if (a) localStorage.setItem("accent", a); else localStorage.removeItem("accent"); } catch {}
+    if (a) document.documentElement.dataset.accent = a; else delete document.documentElement.dataset.accent;
+    window.dispatchEvent(new Event("themechange"));
+  };
+
+  return (
+    <div role="radiogroup" aria-label="Accent colour" className={`inline-flex items-center gap-1.5 ${className}`}>
+      {ACCENTS.map(([value, label, hex]) => (
+        <button
+          key={value}
+          type="button"
+          role="radio"
+          aria-checked={accent === value}
+          title={label}
+          onClick={() => pick(value)}
+          style={{ background: hex }}
+          className={`size-6 cursor-pointer rounded-full ring-offset-2 ring-offset-bg transition-shadow ${accent === value ? "ring-2 ring-text" : "hover:ring-2 hover:ring-line"}`}
+        >
+          <span className="sr-only">{label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}

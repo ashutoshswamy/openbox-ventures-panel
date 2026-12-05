@@ -54,6 +54,18 @@
     --blue-soft: #18233f;
 }
 
+/* Accent palettes: data-accent on <html> (set before paint by app/layout.tsx, chosen in components/theme-toggle.tsx). Only the primary colours change; default = zinc above. */
+:root[data-accent="indigo"] { --primary: #4f46e5; --primary-hover: #4338ca; --primary-soft: #eef0ff; --primary-fg: #ffffff; }
+:root[data-accent="indigo"][data-theme="dark"] { --primary: #818cf8; --primary-hover: #a5b4fc; --primary-soft: #23224a; --primary-fg: #0f0f23; }
+:root[data-accent="emerald"] { --primary: #047857; --primary-hover: #065f46; --primary-soft: #e6f7f0; --primary-fg: #ffffff; }
+:root[data-accent="emerald"][data-theme="dark"] { --primary: #34d399; --primary-hover: #6ee7b7; --primary-soft: #10302a; --primary-fg: #052e22; }
+:root[data-accent="rose"] { --primary: #e11d48; --primary-hover: #be123c; --primary-soft: #ffe9ee; --primary-fg: #ffffff; }
+:root[data-accent="rose"][data-theme="dark"] { --primary: #fb7185; --primary-hover: #fda4af; --primary-soft: #3a1620; --primary-fg: #3b0a14; }
+:root[data-accent="amber"] { --primary: #b45309; --primary-hover: #92400e; --primary-soft: #fff3df; --primary-fg: #ffffff; }
+:root[data-accent="amber"][data-theme="dark"] { --primary: #fbbf24; --primary-hover: #fcd34d; --primary-soft: #33260c; --primary-fg: #2a1a02; }
+:root[data-accent="sky"] { --primary: #0369a1; --primary-hover: #075985; --primary-soft: #e5f4fd; --primary-fg: #ffffff; }
+:root[data-accent="sky"][data-theme="dark"] { --primary: #38bdf8; --primary-hover: #7dd3fc; --primary-soft: #0d2b3d; --primary-fg: #04202e; }
+
 @theme inline {
   --color-bg: var(--bg);
   --color-surface: var(--surface);
