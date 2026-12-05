@@ -2,7 +2,7 @@ import { SignOutButton } from "@clerk/nextjs";
 import { LogOut, ShieldOff } from "lucide-react";
 import { Logo as Mark } from "./logo";
 import { Nav, type NavLink } from "./nav";
-import { AccentPicker, ThemeToggle } from "./theme-toggle";
+import { ThemeToggle } from "./theme-toggle";
 import { UserMenu, type PanelSwitch } from "./user-menu";
 import { AvatarSync } from "./avatar-sync";
 import { LiveRefresh } from "./live-refresh";
@@ -65,7 +65,7 @@ export async function Shell({
       </aside>
       <main id="main" tabIndex={-1} className="min-w-0 flex-1 px-4 py-6 outline-none md:px-10 md:py-10 lg:pt-4">
         {/* own row, not absolute: would collide with PageHeader actions on the right */}
-        <div className="mb-4 hidden items-center justify-end gap-2 lg:flex"><Pwa /><ShortcutsButton /><AccentPicker className="mr-1" /><ThemeToggle /></div>
+        <div className="mb-4 hidden items-center justify-end gap-2 lg:flex"><Pwa /><ShortcutsButton /><ThemeToggle /></div>
         <div className="rise mx-auto max-w-6xl">{children}</div>
       </main>
     </div>

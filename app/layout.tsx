@@ -8,6 +8,7 @@ import { headers } from "next/headers";
 import { Bricolage_Grotesque } from "next/font/google";
 import { ClerkProvider } from "@clerk/nextjs";
 import { SHARE, SITE_URL } from "@/lib/util";
+import { SCHEME_OF } from "@/lib/themes";
 import "./globals.css";
 
 const bricolage = Bricolage_Grotesque({
@@ -51,7 +52,7 @@ export const viewport: Viewport = {
 // Site-wide: the 2nd click of a double-click on anything clickable is dropped (no double submits / double calls / toggling twice).
 // ponytail: e.detail = click count; keyboard activations have detail 0 so they always pass.
 const noDoubleClick = `addEventListener("click",function(e){if(e.detail>1&&e.target.closest&&e.target.closest("button,a,summary,label,[role=button],input[type=submit],input[type=checkbox],input[type=radio]")){e.preventDefault();e.stopPropagation()}},true);`;
-const themeScript = noDoubleClick + `try{var t=localStorage.getItem("theme");document.documentElement.dataset.theme=t==="light"||t==="dark"?t:matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";var a=localStorage.getItem("accent");if(a&&/^[a-z]+$/.test(a))document.documentElement.dataset.accent=a}catch(e){}`;
+const themeScript = noDoubleClick + `try{var S=${JSON.stringify(SCHEME_OF)},t=localStorage.getItem("theme"),d=document.documentElement;if(!S[t])t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";d.dataset.theme=t;d.dataset.scheme=S[t]}catch(e){}`;
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const nonce = (await headers()).get("x-nonce") ?? undefined; // CSP nonce from proxy.ts

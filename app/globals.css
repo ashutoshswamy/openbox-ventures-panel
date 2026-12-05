@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
-/* Theme = data-theme on <html> ("light" | "dark"), set before paint by the script in app/layout.tsx. */
-@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+/* Theme = data-theme on <html> (a theme id), data-scheme = "light" | "dark" (what `dark:` utilities follow). Both set before paint by the script in app/layout.tsx. */
+@custom-variant dark (&:where([data-scheme="dark"], [data-scheme="dark"] *));
 
 /* Open Box Ventures LLP palette: zinc monochrome, ink primary, color only for status */
 :root {
@@ -54,17 +54,95 @@
     --blue-soft: #18233f;
 }
 
-/* Accent palettes: data-accent on <html> (set before paint by app/layout.tsx, chosen in components/theme-toggle.tsx). Only the primary colours change; default = zinc above. */
-:root[data-accent="indigo"] { --primary: #4f46e5; --primary-hover: #4338ca; --primary-soft: #eef0ff; --primary-fg: #ffffff; }
-:root[data-accent="indigo"][data-theme="dark"] { --primary: #818cf8; --primary-hover: #a5b4fc; --primary-soft: #23224a; --primary-fg: #0f0f23; }
-:root[data-accent="emerald"] { --primary: #047857; --primary-hover: #065f46; --primary-soft: #e6f7f0; --primary-fg: #ffffff; }
-:root[data-accent="emerald"][data-theme="dark"] { --primary: #34d399; --primary-hover: #6ee7b7; --primary-soft: #10302a; --primary-fg: #052e22; }
-:root[data-accent="rose"] { --primary: #e11d48; --primary-hover: #be123c; --primary-soft: #ffe9ee; --primary-fg: #ffffff; }
-:root[data-accent="rose"][data-theme="dark"] { --primary: #fb7185; --primary-hover: #fda4af; --primary-soft: #3a1620; --primary-fg: #3b0a14; }
-:root[data-accent="amber"] { --primary: #b45309; --primary-hover: #92400e; --primary-soft: #fff3df; --primary-fg: #ffffff; }
-:root[data-accent="amber"][data-theme="dark"] { --primary: #fbbf24; --primary-hover: #fcd34d; --primary-soft: #33260c; --primary-fg: #2a1a02; }
-:root[data-accent="sky"] { --primary: #0369a1; --primary-hover: #075985; --primary-soft: #e5f4fd; --primary-fg: #ffffff; }
-:root[data-accent="sky"][data-theme="dark"] { --primary: #38bdf8; --primary-hover: #7dd3fc; --primary-soft: #0d2b3d; --primary-fg: #04202e; }
+/* Colour themes: data-theme on <html> (set before paint by app/layout.tsx, chosen in components/theme-toggle.tsx). Metadata (labels, light/dark) lives in lib/themes.ts. */
+:root[data-theme="catppuccin-latte"] {
+  color-scheme: light;
+  --bg: #e6e9ef; --surface: #eff1f5; --surface-2: #dce0e8; --line: #ccd0da; --text: #4c4f69; --muted: #5c5f77;
+  --ink: #4c4f69; --ink-2: #6d6f85; --ink-text: #eff1f5;
+  --primary: #8839ef; --primary-hover: #7c3dd4; --primary-soft: #dfd4f4; --primary-fg: #eff1f5;
+  --amber: #c47a0e; --amber-soft: #e8ded0; --red: #d20f39; --red-soft: #eacdd7;
+  --green: #3d8f2a; --green-soft: #d3e1d5; --blue: #1e66f5; --blue-soft: #cedbf5;
+}
+:root[data-theme="catppuccin-frappe"] {
+  color-scheme: dark;
+  --bg: #292c3c; --surface: #303446; --surface-2: #414559; --line: #414559; --text: #c6d0f5; --muted: #a5adce;
+  --ink: #c6d0f5; --ink-2: #a8b1d2; --ink-text: #303446;
+  --primary: #ca9ee6; --primary-hover: #c9a8e9; --primary-soft: #4c4763; --primary-fg: #303446;
+  --amber: #e5c890; --amber-soft: #514f53; --red: #e78284; --red-soft: #514251;
+  --green: #a6d189; --green-soft: #455052; --blue: #8caaee; --blue-soft: #414964;
+}
+:root[data-theme="catppuccin-macchiato"] {
+  color-scheme: dark;
+  --bg: #1e2030; --surface: #24273a; --surface-2: #363a4f; --line: #363a4f; --text: #cad3f5; --muted: #a5adcb;
+  --ink: #cad3f5; --ink-2: #a9b1d0; --ink-text: #24273a;
+  --primary: #c6a0f6; --primary-hover: #c7aaf6; --primary-soft: #413d5c; --primary-fg: #24273a;
+  --amber: #eed49f; --amber-soft: #48464c; --red: #ed8796; --red-soft: #48384b;
+  --green: #a6da95; --green-soft: #3b474a; --blue: #8aadf4; --blue-soft: #363f5b;
+}
+:root[data-theme="catppuccin-mocha"] {
+  color-scheme: dark;
+  --bg: #181825; --surface: #1e1e2e; --surface-2: #313244; --line: #313244; --text: #cdd6f4; --muted: #a6adc8;
+  --ink: #cdd6f4; --ink-2: #aab1cc; --ink-text: #1e1e2e;
+  --primary: #cba6f7; --primary-hover: #cbb0f6; --primary-soft: #3d3652; --primary-fg: #1e1e2e;
+  --amber: #f9e2af; --amber-soft: #454145; --red: #f38ba8; --red-soft: #443244;
+  --green: #a6e3a1; --green-soft: #364143; --blue: #89b4fa; --blue-soft: #313953;
+}
+:root[data-theme="ayu-light"] {
+  color-scheme: light;
+  --bg: #f3f4f5; --surface: #fcfcfc; --surface-2: #eceef1; --line: #dfe2e6; --text: #4f5459; --muted: #6c7680;
+  --ink: #4f5459; --ink-2: #72767a; --ink-text: #fcfcfc;
+  --primary: #e08a1a; --primary-hover: #c37f27; --primary-soft: #f8ead8; --primary-fg: #ffffff;
+  --amber: #b86e00; --amber-soft: #f1e5d4; --red: #d65a5a; --red-soft: #f6e2e2;
+  --green: #6f9400; --green-soft: #e5ebd4; --blue: #2f86c4; --blue-soft: #dbe9f3;
+}
+:root[data-theme="ayu-mirage"] {
+  color-scheme: dark;
+  --bg: #1a1f29; --surface: #1f2430; --surface-2: #2a3041; --line: #323949; --text: #cccac2; --muted: #9097a6;
+  --ink: #cccac2; --ink-2: #a9a9a5; --ink-text: #1f2430;
+  --primary: #ffcc66; --primary-hover: #f5cc78; --primary-soft: #47423a; --primary-fg: #1f2430;
+  --amber: #ffa759; --amber-soft: #473c37; --red: #f28779; --red-soft: #45363d;
+  --green: #bae67e; --green-soft: #3b473e; --blue: #73d0ff; --blue-soft: #2e4355;
+}
+:root[data-theme="ayu-dark"] {
+  color-scheme: dark;
+  --bg: #080a10; --surface: #0b0e14; --surface-2: #151a23; --line: #202632; --text: #bfbdb6; --muted: #8a8f98;
+  --ink: #bfbdb6; --ink-2: #9b9a96; --ink-text: #0b0e14;
+  --primary: #e6b450; --primary-hover: #deb664; --primary-soft: #322c1f; --primary-fg: #0b0e14;
+  --amber: #ff8f40; --amber-soft: #37251c; --red: #f07178; --red-soft: #342026;
+  --green: #aad94c; --green-soft: #28331e; --blue: #59c2ff; --blue-soft: #192e3e;
+}
+:root[data-theme="nord"] {
+  color-scheme: dark;
+  --bg: #272c36; --surface: #2e3440; --surface-2: #3b4252; --line: #434c5e; --text: #eceff4; --muted: #a8b3c7;
+  --ink: #eceff4; --ink-2: #c6cad0; --ink-text: #2e3440;
+  --primary: #88c0d0; --primary-hover: #9cc9d7; --primary-soft: #3e4d5a; --primary-fg: #2e3440;
+  --amber: #ebcb8b; --amber-soft: #504f4e; --red: #d57780; --red-soft: #4c404c;
+  --green: #a3be8c; --green-soft: #434d4e; --blue: #81a1c1; --blue-soft: #3d4857;
+}
+:root[data-theme="dracula"] {
+  color-scheme: dark;
+  --bg: #21222c; --surface: #282a36; --surface-2: #343746; --line: #44475a; --text: #f8f8f2; --muted: #a3a8c3;
+  --ink: #f8f8f2; --ink-2: #cecfcc; --ink-text: #282a36;
+  --primary: #bd93f9; --primary-hover: #c9a7f8; --primary-soft: #433d59; --primary-fg: #282a36;
+  --amber: #ffb86c; --amber-soft: #4f4440; --red: #ff6e6e; --red-soft: #4f3640;
+  --green: #50fa7b; --green-soft: #2f4f42; --blue: #8be9fd; --blue-soft: #3a4c5a;
+}
+:root[data-theme="gruvbox"] {
+  color-scheme: dark;
+  --bg: #1d2021; --surface: #282828; --surface-2: #3c3836; --line: #504945; --text: #ebdbb2; --muted: #a89984;
+  --ink: #ebdbb2; --ink-2: #c4b796; --ink-text: #282828;
+  --primary: #fabd2f; --primary-hover: #f7c349; --primary-soft: #4e4329; --primary-fg: #282828;
+  --amber: #fe8019; --amber-soft: #4f3825; --red: #fb4934; --red-soft: #4e2e2a;
+  --green: #b8bb26; --green-soft: #424228; --blue: #83a598; --blue-soft: #383e3c;
+}
+:root[data-theme="tokyo-night"] {
+  color-scheme: dark;
+  --bg: #16161e; --surface: #1a1b26; --surface-2: #24283b; --line: #2f334d; --text: #c0caf5; --muted: #8089b3;
+  --ink: #c0caf5; --ink-2: #9fa7cc; --ink-text: #1a1b26;
+  --primary: #7aa2f7; --primary-hover: #88aaf7; --primary-soft: #2b334c; --primary-fg: #1a1b26;
+  --amber: #e0af68; --amber-soft: #3e3632; --red: #f7768e; --red-soft: #422b39;
+  --green: #9ece6a; --green-soft: #323b32; --blue: #7dcfff; --blue-soft: #2c3b4d;
+}
 
 @theme inline {
   --color-bg: var(--bg);
@@ -234,7 +312,7 @@ form:has([name=role] option[value=branch_head]:checked) .dept { display: none; }
 
 /* Print (payslips): always light, whatever the screen theme */
 @media print {
-  :root, :root[data-theme="dark"] {
+  :root, :root[data-theme] {
     color-scheme: light;
     --bg: #fff; --surface: #fff; --surface-2: #f4f4f5; --line: #e4e4e7; --text: #18181b; --muted: #5f5f69;
   }

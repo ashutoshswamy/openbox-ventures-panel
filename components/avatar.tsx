@@ -17,7 +17,8 @@ function Face({ name, src, size }: { name: string; src?: string | null; size: st
   if (src)
     return (
       <span className={`relative block shrink-0 overflow-hidden rounded-full bg-surface-2 ${size}`}>
-        <Image src={src} alt={name} fill sizes="96px" className="object-cover" />
+        {/* unoptimized: img.clerk.com already serves resized images, so skip Vercel image optimization */}
+        <Image src={src} alt={name} fill sizes="96px" unoptimized className="object-cover" />
       </span>
     );
   const tint = tintFor(name);

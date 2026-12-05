@@ -90,7 +90,8 @@ export function LiveRefresh({ meId, meName }: { meId: string; meName: string }) 
     let t: ReturnType<typeof setTimeout> | undefined;
     const refresh = () => {
       clearTimeout(t);
-      t = setTimeout(() => router.refresh(), 300); // bulk inserts (announcements) → one refresh
+      if (document.visibilityState === "hidden") return; // every server re-render costs CPU on Vercel; a hidden tab catches up in onVisible
+      t = setTimeout(() => router.refresh(), 1000); // bulk inserts (announcements) and bursts → one refresh
     };
     const onVisible = () => document.visibilityState === "visible" && refresh();
 

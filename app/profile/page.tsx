@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { ArrowLeft, ArrowRight, Clock, Lock, Save, Send } from "lucide-react";
 import { DetailsFields, req } from "@/components/details-fields";
 import { Logo } from "@/components/logo";
-import { AccentPicker, ThemeToggle } from "@/components/theme-toggle";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { PhotoPicker } from "@/components/photo-picker";
 import { getMe } from "@/lib/me";
 import { adminDb } from "@/lib/supabase";
@@ -45,7 +45,7 @@ export default async function Profile() {
             <Logo size={36} />
             <span className="truncate">Open Box Ventures LLP</span>
           </span>
-          <span className="flex items-center gap-3 lg:hidden"><AccentPicker /><ThemeToggle /></span>
+          <ThemeToggle className="lg:hidden" />
         </div>
 
         <div className="rise lg:my-auto">
@@ -71,7 +71,6 @@ export default async function Profile() {
         <div className="mx-auto max-w-3xl">
           <div className="hidden justify-end gap-2 py-6 lg:flex">
             {!onboarding && <Link href="/" className="btn btn-ghost"><ArrowLeft /> Back</Link>}
-            <AccentPicker />
             <ThemeToggle />
           </div>
           {!onboarding && <Link href="/" className="btn btn-ghost -ml-3 mt-4 lg:hidden"><ArrowLeft /> Back</Link>}
