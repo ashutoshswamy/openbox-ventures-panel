@@ -9,7 +9,7 @@ import type { NavLink } from "@/components/nav";
 export function employeeNav(me: Assigned) {
   const links: NavLink[] = [
     ["/", "Dashboard", "dashboard"],
-    ["/todos", "To-do", "todos"],
+    ["/projects", "Projects", "projects"],
     ["/attendance", "Attendance", "attendance"],
     ["/leave", "Leave", "leave"],
     ["/chat", "Chat", "chat"],
@@ -34,7 +34,7 @@ export async function adminNav(me: Assigned) {
   ]);
   const links: NavLink[] = [
     ["/admin", "Overview", "overview"],
-    ["/admin/todos", "To-do", "todos"],
+    ["/projects", "Projects", "projects"],
     ["/admin/employees", "Employees", "employees"],
     ...(admin ? ([["/admin/offices", "Offices", "offices"], ["/admin/departments", "Departments", "departments"]] as NavLink[]) : []),
     ["/admin/attendance", "Attendance", "attendance", pending.regularizations],

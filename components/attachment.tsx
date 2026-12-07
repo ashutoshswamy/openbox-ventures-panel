@@ -1,9 +1,9 @@
 import { FileText } from "lucide-react";
 import { mediaKind } from "@/lib/util";
 
-// Message attachment: image/video inline, anything else as a download chip.
-export function Attachment({ id, path, chip = "bg-surface" }: { id: string; path: string; chip?: string }) {
-  const src = `/files/msg/${id}`;
+// Message / task comment attachment (kind = /files route source): image/video inline, anything else as a download chip.
+export function Attachment({ id, path, chip = "bg-surface", kind: source = "msg" }: { id: string; path: string; chip?: string; kind?: "msg" | "task" }) {
+  const src = `/files/${source}/${id}`;
   const name = path.split("/").pop()!;
   const kind = mediaKind(path);
   if (kind === "image")

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Briefcase, Building2, CalendarDays, Globe, ClipboardCheck, FileText, FolderLock, CalendarCheck2, Clock3, Inbox, LayoutDashboard, ListTodo, LayoutGrid, LifeBuoy, Megaphone, MessagesSquare, Network, ScrollText, UserRound, Users, Wallet,
+  Briefcase, Building2, CalendarDays, Globe, ClipboardCheck, FileText, FolderLock, CalendarCheck2, Clock3, Inbox, LayoutDashboard, LayoutGrid, LifeBuoy, Megaphone, MessagesSquare, Network, ScrollText, SquareKanban, UserRound, Users, Wallet,
 } from "lucide-react";
 
 const icons = {
@@ -21,7 +21,7 @@ const icons = {
   support: LifeBuoy,
   issues: Inbox,
   profile: UserRound,
-  todos: ListTodo,
+  projects: SquareKanban,
   payroll: Wallet,
   audit: ScrollText,
   reviews: ClipboardCheck,

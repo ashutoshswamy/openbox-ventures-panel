@@ -22,20 +22,20 @@ export default async function Dashboard() {
   const week = new Date(Date.parse(today) + 7 * 864e5).toISOString().slice(0, 10);
   // announcements I have not read yet: once I open the channel (or press Mark all read) they leave this card; the channel keeps the history
   const { data: seen } = await sb.from("channel_members").select("last_read_at, channel:channels!inner(announcements)").eq("employee_id", me.id).eq("channel.announcements", true).maybeSingle();
-  const [{ data: balances }, { data: news }, { count: pending }, { data: due }, { data: holidays }, celebrations, { count: openTodos }, { data: self }] = await Promise.all([
+  const [{ data: balances }, { data: news }, { count: pending }, { data: due }, { data: holidays }, celebrations, { count: openTasks }, { data: self }] = await Promise.all([
     sb.from("leave_balances").select("leave_type_id, name, balance, entitled, used").eq("employee_id", me.id).order("name"),
     sb.from("messages").select("id, body, attachment_path, created_at, channel:channels!inner(announcements)").eq("channel.announcements", true).gt("created_at", seen?.last_read_at ?? "1970-01-01").order("created_at", { ascending: false }).limit(4),
     sb.from("leave_requests").select("id", { count: "exact", head: true }).eq("employee_id", me.id).eq("status", "pending"),
-    sb.from("todos").select("id, title, due_on").eq("owner_id", me.id).is("done_at", null).lte("due_on", today).order("due_on"),
+    sb.from("tasks").select("id, title, due_on, project_id").eq("assignee_id", me.id).neq("status", "done").lte("due_on", today).order("due_on"),
     sb.from("holidays").select("name, date, office_id").gte("date", today).lte("date", week).order("date"),
     todaysCelebrations(),
-    sb.from("todos").select("id", { count: "exact", head: true }).eq("owner_id", me.id).is("done_at", null),
+    sb.from("tasks").select("id", { count: "exact", head: true }).eq("assignee_id", me.id).neq("status", "done"),
     sb.from("employees").select("joined_on").eq("id", me.id).maybeSingle(),
   ]);
   const daysLeft = (balances ?? []).reduce((n, b) => n + Number(b.balance), 0);
   const nextHoliday = holidays?.find((h) => !h.office_id || h.office_id === me.office_id);
   const reminders = [
-    ...(due ?? []).map((t) => ({ key: t.id, href: "/todos", text: `${t.due_on! < today ? "Overdue" : "Due today"}: ${t.title}` })),
+    ...(due ?? []).map((t) => ({ key: t.id, href: `/projects/${t.project_id}?task=${t.id}`, text: `${t.due_on! < today ? "Overdue" : "Due today"}: ${t.title}` })),
     ...celebrations.map((c) => ({ key: c, href: undefined, text: c })),
     ...(nextHoliday ? [{ key: "holiday", href: "/leave", text: `Holiday: ${nextHoliday.name}, ${fmtDate(nextHoliday.date)}` }] : []),
   ];
@@ -56,7 +56,7 @@ export default async function Dashboard() {
 
         <div className="grid grid-cols-3 divide-x divide-line rounded-2xl border border-line bg-surface">
           {[
-            { href: "/todos", n: openTodos ?? 0, label: "open tasks", note: due?.length ? `${due.length} due or overdue` : "none due", warn: !!due?.length },
+            { href: "/projects", n: openTasks ?? 0, label: "open tasks", note: due?.length ? `${due.length} due or overdue` : "none due", warn: !!due?.length },
             { href: "/leave", n: daysLeft, label: "leave days left", note: "all types", warn: false },
             { href: "/leave", n: pending ?? 0, label: "requests pending", note: pending ? "awaiting approval" : "all caught up", warn: !!pending },
           ].map(({ href, n, label, note, warn }) => (

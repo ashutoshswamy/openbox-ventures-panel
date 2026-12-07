@@ -1,6 +1,8 @@
 import { Building2, House, TriangleAlert } from "lucide-react";
 import { db } from "@/lib/supabase";
-import { DEFAULT_TZ } from "@/lib/util";
+import { DEFAULT_TZ, todayIn } from "@/lib/util";
+import { getMe } from "@/lib/me";
+import { shiftDay } from "@/lib/calendar";
 import { CheckIn, type ReportKind } from "./check-in";
 import { Workday } from "./workday";
 
@@ -16,6 +18,7 @@ export async function Today({ officeId, workMode = "wfh" }: { officeId: string |
   const status = !a ? "none" : a.check_out_at ? "out" : "in";
   const due: ReportKind[] = status === "in" ? ((await sb.rpc("reports_due")).data ?? []) : [];
   const tz = office?.timezone ?? DEFAULT_TZ;
+  const prefill = due.length && a ? await finishedTasks(due, a.check_in_at, tz) : {};
   const day = new Date().toLocaleDateString("en-IN", { timeZone: tz, weekday: "long", day: "numeric", month: "long" });
 
   return (
@@ -40,8 +43,27 @@ export async function Today({ officeId, workMode = "wfh" }: { officeId: string |
           checkIn={a?.check_in_at}
           checkOut={a?.check_out_at}
         />
-        <CheckIn status={status} due={due} canWfh={workMode === "wfh"} />
+        <CheckIn status={status} due={due} canWfh={workMode === "wfh"} prefill={prefill} />
       </div>
     </section>
   );
+}
+
+// Work report draft: tasks I moved to Done in each report's period (daily: this shift; weekly: last 7 days; monthly: this month).
+// ponytail: approximate periods, the person edits the text before checking out anyway
+async function finishedTasks(due: ReportKind[], checkIn: string, tz: string) {
+  const me = await getMe();
+  const day = todayIn(tz);
+  const since: Record<ReportKind, string> = { daily: checkIn, weekly: shiftDay(day, -6), monthly: day.slice(0, 8) + "01" };
+  const from = due.map((k) => since[k]).sort()[0];
+  const { data } = await db().from("task_activity").select("created_at, task_id, task:tasks(title, project:projects(name))")
+    .eq("actor_id", me?.id ?? "").eq("kind", "status").eq("to_value", "done").gte("created_at", from).order("created_at");
+  const rows = (data ?? []) as unknown as { created_at: string; task_id: string; task: { title: string; project: { name: string } | null } | null }[];
+  const out: Partial<Record<ReportKind, string>> = {};
+  for (const k of due) {
+    const seen = new Map<string, string>();
+    for (const r of rows) if (r.task && r.created_at >= since[k]) seen.set(r.task_id, `- ${r.task.title}${r.task.project ? ` (${r.task.project.name})` : ""}`);
+    if (seen.size) out[k] = `Completed tasks:\n${[...seen.values()].join("\n")}\n`;
+  }
+  return out;
 }

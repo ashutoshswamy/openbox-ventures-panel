@@ -11,6 +11,7 @@ import { Pwa } from "./pwa";
 import { StatusPicker } from "./status-dot";
 import { SidebarToggle } from "./sidebar-toggle";
 import { ShortcutsButton } from "./keyboard-hints";
+import { Notifications } from "./notifications";
 import { cookies } from "next/headers";
 
 function Logo({ panel }: { panel: string }) {
@@ -49,7 +50,7 @@ export async function Shell({
           <div className="flex items-center justify-between gap-3 px-4 pt-3 lg:px-2 lg:pt-2 group-data-[collapsed=true]/shell:lg:flex-col group-data-[collapsed=true]/shell:lg:px-0">
             <Logo panel={panel} />
             <SidebarToggle />
-            <div className="flex shrink-0 items-center gap-2 lg:hidden"><Pwa /><StatusPicker compact /><ThemeToggle /><UserMenu switchTo={switchTo} /></div>
+            <div className="flex shrink-0 items-center gap-2 lg:hidden"><Pwa />{user.role !== "admin" && <Notifications id="m" />}<StatusPicker compact /><ThemeToggle /><UserMenu switchTo={switchTo} /></div>
           </div>
           <div className="-mb-3 px-3 lg:mb-0 lg:px-0"><GlobalSearch links={links} /></div>
           <Nav links={links} />
@@ -65,7 +66,7 @@ export async function Shell({
       </aside>
       <main id="main" tabIndex={-1} className="min-w-0 flex-1 px-4 py-6 outline-none md:px-10 md:py-10 lg:pt-4">
         {/* own row, not absolute: would collide with PageHeader actions on the right */}
-        <div className="mb-4 hidden items-center justify-end gap-2 lg:flex"><Pwa /><ShortcutsButton /><ThemeToggle /></div>
+        <div className="mb-4 hidden items-center justify-end gap-2 lg:flex"><Pwa />{user.role !== "admin" && <Notifications id="d" />}<ShortcutsButton /><ThemeToggle /></div>
         <div className="rise mx-auto max-w-6xl">{children}</div>
       </main>
     </div>

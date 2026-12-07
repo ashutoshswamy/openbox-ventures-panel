@@ -251,23 +251,67 @@ assert.equal(await as("u_admin", "select count(*) from issues"), "2");
 assert.equal(await as("u_e1", "update issues set status = 'resolved' returning status"), "", "reporter can't resolve");
 assert.equal(await as("u_admin", "update issues set status = 'resolved', admin_note = 'fixed' returning status"), "resolved,resolved");
 
-// ── todos ──
-const todo = (sub, owner, assigned = false) =>
-  as(sub, `insert into todos(owner_id, assigned_by, title) select o.id, ${assigned ? "(select id from me())" : "null"}, 't'
-    from employees o where o.email = '${owner}' returning title`);
-assert.equal(await todo("u_e1", "e1@x.com"), "t", "own personal todo");
-assert.equal(await todo("u_e1", "e2@x.com"), "ERR", "no personal todo on someone else's list");
-assert.equal(await todo("u_e1", "e2@x.com", true), "ERR", "employees can't assign");
-assert.equal(await todo("u_mgr", "e1@x.com", true), "t", "manager assigns in own office");
-assert.equal(await todo("u_mgr", "e2@x.com", true), "ERR", "not to other offices");
-assert.equal(await todo("u_admin", "e2@x.com", true), "t", "admin assigns anyone");
-assert.equal(await as("u_e1", "select count(*) from todos"), "2");
-assert.equal(await as("u_mgr", "select count(*) from todos"), "1", "assigner sees what they assigned");
-assert.equal(await as("u_e2", "select count(*) from todos"), "1");
-assert.equal(await as("u_e1", "update todos set done_at = now() where assigned_by is not null returning title"), "t", "assignee can finish");
-assert.equal(await as("u_e1", "delete from todos where assigned_by is not null returning title"), "", "assignee can't delete assigned");
-assert.equal(await as("u_e1", "update todos set owner_id = owner_id returning title"), "ERR", "can't move todos");
-assert.equal(await as("u_mgr", "delete from todos returning title"), "t", "assigner can withdraw");
+// ── projects ──
+const proj = (sub, name) => as(sub, `insert into projects(name, created_by) select '${name}', id from me() returning name`);
+const member = (sub, email) => as(sub, `insert into project_members(project_id, employee_id) select p.id, e.id from projects p, employees e where p.name = 'P1' and e.email = '${email}' returning 1`);
+const task = (sub, assignee) => as(sub, `insert into tasks(project_id, title, created_by, assignee_id) select p.id, 'T', (select id from me()), ${assignee ? `(select id from employees where email = '${assignee}')` : "null"} from projects p where p.name = 'P1' returning title`);
+assert.equal(await proj("u_e1", "E1P"), "ERR", "employees can't create projects");
+assert.equal(await proj("u_mgr", "P1"), "P1", "manager creates");
+assert.equal(await member("u_mgr", "e1@x.com"), "1", "manager adds own team");
+assert.equal(await member("u_mgr", "e2@x.com"), "ERR", "not people from other offices");
+assert.equal(await member("u_mgr", "a@x.com"), "", "admins are invisible, so never members");
+assert.equal(await member("u_e1", "h@x.com"), "ERR", "members can't add members");
+assert.equal(await as("u_e1", "select name from projects"), "P1", "member sees project");
+assert.equal(await as("u_e2", "select count(*) from projects"), "0", "outsider sees nothing");
+assert.equal(await as("u_admin", "select count(*) from projects"), "1", "admin sees all");
+assert.equal(await task("u_e1", "m@x.com"), "T", "member adds task for the owner");
+assert.equal(await task("u_e1", "e2@x.com"), "ERR", "assignee must be on the project");
+assert.equal(await task("u_e2"), "", "outsider can't even see the project");
+assert.equal(await as("u_e1", "update tasks set status = 'done' returning status"), "done", "member moves task");
+assert.equal(await as("u_e1", "update tasks set status = 'nope' returning status"), "ERR", "status checked");
+assert.equal(await as("u_e1", "update tasks set project_id = project_id returning title"), "ERR", "tasks can't move projects");
+assert.equal(await as("u_e2", "update tasks set status = 'todo' returning status"), "", "outsider can't edit");
+assert.equal(await as("u_e1", "insert into task_comments(task_id, author_id, body) select t.id, (select id from me()), 'hi' from tasks t returning body"), "hi");
+assert.equal(await as("u_e2", "select count(*) from task_comments"), "0");
+assert.equal(await as("u_mgr", "delete from task_comments returning body"), "", "only the author deletes a comment");
+const comment = (body, path) => as("u_e1", `insert into task_comments(task_id, author_id, body, attachment_path) select t.id, (select id from me()), ${body}, ${path} from tasks t returning 1`);
+assert.equal(await comment("null", "(select id from me())::text || '/f/a.pdf'"), "1", "file-only comment with own upload");
+assert.equal(await comment("null", "'someone-else/f/a.pdf'"), "ERR", "can't reference others' uploads");
+assert.equal(await comment("' '", "null"), "ERR", "empty comment");
+const sub = (parent) => as("u_e1", `insert into tasks(project_id, parent_id, title, created_by) select project_id, id, 'S', (select id from me()) from tasks where ${parent} returning title`);
+assert.equal(await sub("parent_id is null"), "S", "subtask");
+assert.equal(await sub("parent_id is not null"), "ERR", "one level only");
+await db.exec(`reset role; insert into projects(id, name) values ('00000000-0000-0000-0000-0000000000f2', 'Other');`);
+assert.equal(await as("u_admin", "insert into tasks(project_id, parent_id, title, created_by) select '00000000-0000-0000-0000-0000000000f2', id, 'X', null from tasks where parent_id is null returning title"), "ERR", "parent in the same project only");
+assert.equal(await as("u_e1", "update tasks set parent_id = null returning title"), "ERR", "can't re-parent");
+await db.exec("reset role; delete from projects where name = 'Other';");
+// triggers: notifications + activity
+const e1 = "(select id from employees where email = 'e1@x.com')";
+assert.equal(await as("u_mgr", `update tasks set assignee_id = ${e1}, status = 'todo' where parent_id is null returning 1`), "1");
+assert.equal(await as("u_e1", "select count(*) from notifications where body = 'Mgr assigned you \"T\"'"), "1", "assignee notified");
+assert.equal(await as("u_e1", "select count(*) from notifications where body like 'E1 %'"), "0", "never notified of own actions");
+assert.equal(await as("u_e1", "insert into notifications(employee_id, body) select id, 'x' from me() returning 1"), "ERR", "only triggers write notifications");
+assert.equal(await as("u_mgr", "insert into task_comments(task_id, author_id, body) select t.id, (select id from me()), 'see @E1 pls' from tasks t where parent_id is null returning 1"), "1");
+assert.equal(await as("u_e1", "select string_agg(body, '|') from notifications where body like '%on \"T\"' or body like '%commented%'"), 'Mgr mentioned you on "T"', "mention, not a second 'commented'");
+assert.equal(await as("u_e2", "select count(*) from notifications"), "0");
+assert.match(await as("u_e1", "update notifications set read_at = now() returning 1"), /^1(,1)*$/, "mark read");
+assert.equal(await as("u_e1", "update notifications set body = 'x' returning 1"), "ERR", "only read_at changes");
+assert.match(await as("u_e1", "select string_agg(kind, ',' order by created_at, kind) from task_activity"), /created.*assignee/, "activity recorded");
+assert.equal(await as("u_e2", "select count(*) from task_activity"), "0", "activity: project members only");
+assert.equal(await as("u_e1", "insert into task_activity(task_id, kind) select id, 'created' from tasks returning 1"), "ERR", "activity: triggers only");
+await db.exec(`reset role; delete from auth._claims; update tasks set due_on = (now() at time zone 'Asia/Kolkata')::date where parent_id is null; select daily_reminders(); select daily_reminders();`); // cron: no signed-in user
+assert.equal(await as("u_e1", "select count(*) from notifications where body = 'Due today: \"T\"'"), "1", "due reminder, once");
+assert.equal(await as("u_e1", "update tasks set position = 1 where parent_id is null returning 1"), "1", "card order is editable");
+console.log("notification checks passed");
+assert.equal(await as("u_e1", "delete from projects returning name"), "", "only the owner deletes the project");
+assert.equal(await as("u_e1", "delete from project_members returning 1"), "1", "member can leave");
+assert.equal(await as("u_e1", "select count(*) from tasks"), "0", "left = no access");
+assert.equal(await as("u_mgr", "delete from projects returning name"), "P1", "owner deletes");
+assert.equal(await as("u_admin", "select count(*) from tasks"), "0", "tasks go with it");
+await db.exec(`reset role; insert into projects(id, name) values ('00000000-0000-0000-0000-0000000000f1', 'Raw');`);
+assert.equal(await as("u_e2", "insert into tasks(project_id, title, created_by) select '00000000-0000-0000-0000-0000000000f1', 'x', id from me() returning title"), "ERR", "outsider blocked by policy");
+await db.exec("reset role; delete from projects;");
+console.log("project checks passed");
 
 // ── admins aren't employees ──
 assert.match(await err("u_admin", "select check_in('wfh')"), /Admins don't use attendance/);

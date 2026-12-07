@@ -13,6 +13,7 @@ import { getManual, onManualChange, setStates, type Status } from "@/lib/presenc
 // and when the tab comes back into view (catches events missed while asleep/offline).
 // ponytail: full refresh per change (debounced), fine for a company-sized team; append-in-place if chat gets busy.
 type Msg = { id: string; channel_id: string; sender_id: string | null; body: string | null };
+type Note = { id: string; body: string; href: string | null };
 type Ringing = { channel: string; from: string; audio: boolean };
 const RING_MS = 30_000;
 const IDLE_MS = 5 * 60_000; // no input this long → Idle (only when my status is Online)
@@ -134,10 +135,20 @@ export function LiveRefresh({ meId, meName }: { meId: string; meName: string }) 
         n.onclick = () => { window.focus(); router.push(href); n.close(); };
       }
     };
+    // task assigned / mentioned / commented / due (RLS: mine only) → chime + browser notification
+    const onNote = ({ new: n }: { new: Note }) => {
+      if (getManual() === "dnd") return;
+      ding(n.body.includes("mentioned you"));
+      if ("Notification" in window && Notification.permission === "granted" && document.visibilityState !== "visible") {
+        const pop = new Notification("Open Box Ventures", { body: n.body, tag: n.id, icon: "/apple-touch-icon.png" });
+        pop.onclick = () => { window.focus(); if (n.href) router.push(n.href); pop.close(); };
+      }
+    };
     const ch = sb
       .channel("live")
       .on("postgres_changes", { event: "*", schema: "public" }, refresh)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, onMessage)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications" }, onNote)
       .subscribe();
     document.addEventListener("visibilitychange", onVisible);
 
@@ -301,4 +312,9 @@ export function ChannelLink({ id, children }: { id: string; children: React.Reac
       {children}
     </Link>
   );
+}
+
+// Closes a native popover (e.g. the notification list) when something inside it is clicked
+export function HidePopover({ id, children }: { id: string; children: React.ReactNode }) {
+  return <div onClick={() => document.getElementById(id)?.hidePopover()}>{children}</div>;
 }

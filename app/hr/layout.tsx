@@ -10,7 +10,7 @@ export default async function HrLayout({ children }: { children: React.ReactNode
 
   const links: NavLink[] = [
     ["/hr", "Overview", "overview"],
-    ["/hr/todos", "To-do", "todos"],
+    ["/projects", "Projects", "projects"],
     ["/hr/employees", "Employees", "employees"],
     ["/hr/attendance", "Attendance", "attendance", regs],
     ["/hr/leave", "Leave", "approvals", leave],

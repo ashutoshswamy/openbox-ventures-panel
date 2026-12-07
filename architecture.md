@@ -65,7 +65,7 @@ flowchart TD
 | Page | What |
 |---|---|
 | `/` Dashboard | Check-in card, reminders (to-dos due, birthdays, anniversaries, next holiday) |
-| `/todos` | Personal list + tasks assigned by managers/HR/admin |
+| `/projects` | ClickUp-style boards: projects (staff create, add people they manage), tasks on a board or list (status, priority, assignee, due), one level of subtasks, comments with file attachments (`attachments` bucket, `/files/task/[id]`) and @mentions; board / list / calendar tabs, assignee + priority filters, drag to reorder; activity log per task (DB trigger). Notifications (bell in the shell + browser alert): assigned, mentioned, commented, finished, due today / overdue (daily cron). Check-out reports are prefilled with tasks you finished; overviews show project progress; "My tasks" across projects. Shared by every panel |
 | `/attendance` | History, monthly stats, **regularization** requests |
 | `/leave` | Balances, apply, cancel, add/replace document |
 | `/chat` | DMs, groups, department / office channels, company-wide General, Announcements; emoji reactions; online / idle / do-not-disturb dots; `/chat/calls` call history |
@@ -170,7 +170,7 @@ flowchart LR
 | `/hr/payroll` | Salaries, increments, bank details, build & submit salary sheets |
 | `/hr/employees` | Office employees (All / Active / Deactivated) |
 | `/hr/reviews` | Open and close review cycles for the office, rate people |
-| `/hr/todos`, `/hr/announcements` | Assign tasks, post announcements |
+| `/hr/announcements` | Post announcements |
 
 Nav badges (Leave, Attendance) come from `lib/pending.ts → pendingCounts()`.
 
@@ -287,7 +287,10 @@ erDiagram
   channels ||--o{ channel_members : members
   channels ||--o{ messages : messages
   departments ||--o| channels : "department channel"
-  employees ||--o{ todos : "owner / assigned_by"
+  employees ||--o{ projects : "created_by"
+  projects ||--o{ project_members : ""
+  projects ||--o{ tasks : ""
+  tasks ||--o{ task_comments : ""
   employees ||--o{ issues : reports
   employees ||--o{ work_reports : files
   employees ||--o{ compiled_reports : authors

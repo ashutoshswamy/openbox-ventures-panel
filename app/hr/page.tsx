@@ -6,6 +6,7 @@ import { todayIn } from "@/lib/util";
 import { onShift, shiftDay } from "@/lib/calendar";
 import { CountUp } from "@/components/count-up";
 import { MonthEvents } from "@/components/month-events";
+import { ProjectProgress } from "@/components/project-progress";
 import { PageHeader } from "@/components/shell";
 
 export const metadata = { title: "Overview" };
@@ -87,6 +88,7 @@ export default async function HrHome() {
             ))}
           </div>
         </section>
+        <ProjectProgress />
         <MonthEvents officeId={me.office_id} />
       </div>
     </>

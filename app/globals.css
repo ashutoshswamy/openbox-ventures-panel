@@ -349,12 +349,6 @@ form:has([name=role] option[value=branch_head]:checked) .dept { display: none; }
   border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); animation: pop-in 0.3s ease-out;
 }
 .pop { animation: pop-in 0.4s ease-out; }
-/* To-dos react the instant you click, before the server answers (optimistic look) */
-.todo { transition: opacity 0.2s ease-out; }
-.todo:has(form[aria-busy="true"] button[name="done"][value="1"]) .todo-title { text-decoration: line-through; color: var(--muted); }
-.todo:has(form[aria-busy="true"] button[name="done"][value="0"]) .todo-title { text-decoration: none; color: inherit; }
-.todo:has(form[aria-busy="true"] button[name="done"][value="1"]) button[name="done"] svg { color: var(--green); transform: scale(1.15); }
-.todo:has(form[aria-busy="true"] button[title="Delete"]) { opacity: 0.35; }
 @media (prefers-reduced-motion: reduce) {
   .btn[data-loading]::before { animation-duration: 1.6s; }
   .btn[data-done]::before, .pop { animation: none; }

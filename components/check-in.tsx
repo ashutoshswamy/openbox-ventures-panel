@@ -22,7 +22,8 @@ const REPORT_LABEL: Record<ReportKind, string> = {
   monthly: "Monthly summary: what did you get done this month?",
 };
 
-export function CheckIn({ status, due = [], canWfh = true }: { status: "none" | "in" | "out"; due?: ReportKind[]; canWfh?: boolean }) {
+// prefill: draft report text per kind (tasks finished in the period, from components/today.tsx)
+export function CheckIn({ status, due = [], canWfh = true, prefill = {} }: { status: "none" | "in" | "out"; due?: ReportKind[]; canWfh?: boolean; prefill?: Partial<Record<ReportKind, string>> }) {
   const [reporting, setReporting] = useState(false);
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -66,7 +67,7 @@ export function CheckIn({ status, due = [], canWfh = true }: { status: "none" | 
       >
         {due.map((k) => (
           <label key={k} className="field">{REPORT_LABEL[k]}
-            <textarea name={k} required maxLength={5000} rows={k === "daily" ? 3 : 4} className="input" placeholder="Tasks done, progress, blockers..." />
+            <textarea name={k} required maxLength={5000} rows={k === "daily" ? 3 : 4} defaultValue={prefill[k]} className="input" placeholder="Tasks done, progress, blockers..." />
           </label>
         ))}
         <div className="flex flex-wrap items-center gap-2">
