@@ -21,7 +21,8 @@ export function HelpBot() {
   const input = useRef<HTMLTextAreaElement>(null);
   const end = useRef<HTMLDivElement>(null);
 
-  useEffect(() => end.current?.scrollIntoView({ block: "end" }), [messages, pending]);
+  // braces: newer browsers return a Promise from scrollIntoView, which React would call as the cleanup
+  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [messages, pending]);
 
   function ask(text: string) {
     const q = text.trim();
