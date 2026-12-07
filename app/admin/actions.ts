@@ -513,13 +513,6 @@ export async function deleteHoliday(fd: FormData) {
   done();
 }
 
-export async function closeYear(fd: FormData) {
-  await requireAdmin();
-  const { error } = await db().rpc("close_year", { y: num(fd, "year") });
-  if (error) return error.message;
-  done();
-}
-
 // ── Announcements (posts into the company Announcements chat channel; admins + managers, RLS enforces) ──
 
 export async function saveAnnouncement(fd: FormData) {

@@ -4,8 +4,6 @@ import { saveBank } from "@/app/profile/bank-actions";
 
 export type Bank = { holder_name: string; account_number: string; ifsc: string; bank_name: string; pan: string | null; uan: string | null; aadhaar: string | null; employee_can_edit: boolean; edit_requested_at: string | null };
 
-export const maskAcct = (a: string) => "•••• " + a.slice(-4);
-
 // employeeId: set by HR/admin editing someone else; omitted = own details.
 export function BankForm({ bank, employeeId }: { bank?: Bank | null; employeeId?: string }) {
   return (

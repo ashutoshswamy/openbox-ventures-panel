@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Clock, Download, Globe, Monitor } from "lucide-react";
 import { AppleLogo, LinuxLogo, WindowsLogo } from "./platform-icons";
+import { useIsDesktopApp } from "./auth-frame";
 
 type Choice = "web" | "desktop";
 const OPTIONS = [
@@ -42,12 +43,7 @@ const DOWNLOADS = [
 
 export function HomeChoice({ signIn }: { signIn: React.ReactNode }) {
   const [choice, setChoice] = useState<Choice>("web");
-  // desktop shell (main.js) uses Electron's default user agent, which always includes "Electron"
-  const [isDesktopApp, setIsDesktopApp] = useState(false);
-
-  useEffect(() => {
-    setIsDesktopApp(navigator.userAgent.includes("Electron"));
-  }, []);
+  const isDesktopApp = useIsDesktopApp();
 
   if (isDesktopApp) return signIn;
 

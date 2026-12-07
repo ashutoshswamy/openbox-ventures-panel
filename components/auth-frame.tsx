@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { Logo } from "./logo";
 import { ThemeToggle } from "./theme-toggle";
 import { Velaris } from "./velaris";
@@ -25,12 +25,13 @@ export const authAppearance = {
   },
 };
 
+// Desktop shell (main.js) uses Electron's default user agent, which always includes "Electron".
+// User agent never changes, so no subscription; server snapshot is false.
+const noop = () => () => {};
+export const useIsDesktopApp = () => useSyncExternalStore(noop, () => navigator.userAgent.includes("Electron"), () => false);
+
 export function AuthFrame({ children, title = "Sign in", hint = "Use your work account to open the panel." }: { children: React.ReactNode; title?: string; hint?: string }) {
-  // desktop shell (main.js) uses Electron's default user agent, which always includes "Electron"
-  const [isDesktopApp, setIsDesktopApp] = useState(false);
-  useEffect(() => {
-    setIsDesktopApp(navigator.userAgent.includes("Electron"));
-  }, []);
+  const isDesktopApp = useIsDesktopApp();
 
   return (
     <main className="grid min-h-dvh lg:grid-cols-[1.15fr_1fr]">

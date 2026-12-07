@@ -300,20 +300,6 @@ export function ChatSidebar({ children }: { children: React.ReactNode }) {
   return <aside className={`min-h-0 flex-col border-line bg-surface-2/40 md:flex md:w-72 md:border-r ${open ? "hidden" : "flex flex-1 md:flex-none"}`}>{children}</aside>;
 }
 
-// Sidebar row; highlights the open channel.
-export function ChannelLink({ id, children }: { id: string; children: React.ReactNode }) {
-  const active = useSelectedLayoutSegment() === id;
-  return (
-    <Link
-      href={`/chat/${id}`}
-      aria-current={active ? "page" : undefined}
-      className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-colors ${active ? "bg-surface shadow-[0_1px_2px_rgb(24_24_27/0.06)] ring-1 ring-line" : "hover:bg-surface-2"}`}
-    >
-      {children}
-    </Link>
-  );
-}
-
 // Closes a native popover (e.g. the notification list) when something inside it is clicked
 export function HidePopover({ id, children }: { id: string; children: React.ReactNode }) {
   return <div onClick={() => document.getElementById(id)?.hidePopover()}>{children}</div>;
