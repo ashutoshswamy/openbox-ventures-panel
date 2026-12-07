@@ -38,7 +38,7 @@ export default async function Project({ params, searchParams }: PageProps<"/proj
   const openId = typeof sp.task === "string" ? sp.task : null;
   const sb = db();
   const [{ data: project }, { data: members }, { data: rows }, open] = await Promise.all([
-    sb.from("projects").select("id, name, description, created_by, owner:employees(id, full_name, avatar_url)").eq("id", id).maybeSingle(),
+    sb.from("projects").select("id, name, description, created_by, owner:employees!projects_created_by_fkey(id, full_name, avatar_url)").eq("id", id).maybeSingle(),
     sb.from("project_members").select("employee:employees(id, full_name, avatar_url)").eq("project_id", id),
     sb.from("tasks").select(cols).eq("project_id", id),
     openId

@@ -15,7 +15,7 @@ export function KeyboardHints() {
     setCmd(mac() ? "⌘" : "Ctrl");
     const flash = (k: string) => document.querySelectorAll(`kbd[data-k="${k}"]`).forEach((el) => { el.classList.remove("kbd-press"); void (el as HTMLElement).offsetWidth; el.classList.add("kbd-press"); });
     const key = (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() === "k" && (e.metaKey || e.ctrlKey)) return flash("k"); // search opens itself (components/search.tsx)
+      if (e.key?.toLowerCase() === "k" && (e.metaKey || e.ctrlKey)) return flash("k"); // search opens itself (components/search.tsx)
       if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target) || document.querySelector("dialog[open]")) return;
       if (e.key === "/") { e.preventDefault(); flash("k"); flash("/"); document.querySelector<HTMLElement>('[aria-keyshortcuts*="Control+K"]')?.click(); }
       else if (e.key === "[") { flash("["); document.querySelector<HTMLElement>('[aria-label="Collapse or expand sidebar"]')?.click(); }
