@@ -8,11 +8,6 @@ import { askHelp, type HelpMessage } from "@/app/help-actions";
 
 const SUGGESTIONS = ["How do I apply for leave?", "I forgot to check in yesterday", "Where are my payslips?", "How do I start a video call?"];
 
-// Toolbar trigger; the shell renders it twice (phone header, desktop toolbar), the panel once.
-export function HelpButton() {
-  return <button popoverTarget="help-bot" className="btn btn-ghost btn-icon" aria-label="Help assistant" title="Help assistant"><Bot /></button>;
-}
-
 // "Help assistant" panel (native popover). Answers come from app/help-actions.ts, rendered as Markdown.
 export function HelpBot() {
   const [messages, setMessages] = useState<HelpMessage[]>([]);
@@ -39,7 +34,10 @@ export function HelpBot() {
   }
 
   return (
-      <div id="help-bot" popover="auto" aria-label="Help assistant" className="inset-auto top-16 right-4 m-0 flex h-[min(34rem,calc(100dvh-7rem))] w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-line bg-surface text-text shadow-lg [&:not(:popover-open)]:hidden">
+    <>
+      {/* floating launcher, bottom-right like a standard chat widget; the incoming-call dialog (z-50) covers it while ringing */}
+      <button popoverTarget="help-bot" className="fixed right-4 bottom-4 z-40 grid size-14 place-items-center rounded-full bg-primary text-primary-fg shadow-lg transition-transform hover:scale-105 [&_svg]:size-6" aria-label="Help assistant" title="Help assistant"><Bot /></button>
+      <div id="help-bot" popover="auto" aria-label="Help assistant" className="inset-auto right-4 bottom-22 m-0 flex h-[min(34rem,calc(100dvh-8rem))] w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-line bg-surface text-text shadow-lg [&:not(:popover-open)]:hidden">
         <div className="flex items-center justify-between border-b border-line px-3 py-2">
           <h2 className="flex items-center gap-2 text-sm font-semibold"><Bot className="size-4" /> Help assistant</h2>
           <div className="flex">
@@ -76,5 +74,6 @@ export function HelpBot() {
           <button className="btn btn-primary btn-icon shrink-0" disabled={pending} aria-label="Send"><Send /></button>
         </form>
       </div>
+    </>
   );
 }
