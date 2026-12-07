@@ -12,6 +12,7 @@ import { StatusPicker } from "./status-dot";
 import { SidebarToggle } from "./sidebar-toggle";
 import { ShortcutsButton } from "./keyboard-hints";
 import { Notifications } from "./notifications";
+import { HelpBot, HelpButton } from "./help-bot";
 import { cookies } from "next/headers";
 
 function Logo({ panel }: { panel: string }) {
@@ -45,12 +46,13 @@ export async function Shell({
       <a href="#main" className="skip">Skip to content</a>
       <AvatarSync stored={user.avatar} />
       <LiveRefresh meId={user.id} meName={user.name} />
+      <HelpBot />
       <aside className="sticky top-0 z-10 min-w-0 border-b border-line bg-bg/85 backdrop-blur lg:h-dvh lg:w-60 lg:shrink-0 lg:transition-[width] lg:duration-200 group-data-[collapsed=true]/shell:lg:w-[72px] lg:border-r lg:border-b-0 lg:bg-bg">
         <div className="flex h-full flex-col gap-5 lg:p-3">
           <div className="flex items-center justify-between gap-3 px-4 pt-3 lg:px-2 lg:pt-2 group-data-[collapsed=true]/shell:lg:flex-col group-data-[collapsed=true]/shell:lg:px-0">
             <Logo panel={panel} />
             <SidebarToggle />
-            <div className="flex shrink-0 items-center gap-2 lg:hidden"><Pwa />{user.role !== "admin" && <Notifications id="m" />}<StatusPicker compact /><ThemeToggle /><UserMenu switchTo={switchTo} /></div>
+            <div className="flex shrink-0 items-center gap-2 lg:hidden"><Pwa /><HelpButton />{user.role !== "admin" && <Notifications id="m" />}<StatusPicker compact /><ThemeToggle /><UserMenu switchTo={switchTo} /></div>
           </div>
           <div className="-mb-3 px-3 lg:mb-0 lg:px-0"><GlobalSearch links={links} /></div>
           <Nav links={links} />
@@ -66,7 +68,7 @@ export async function Shell({
       </aside>
       <main id="main" tabIndex={-1} className="min-w-0 flex-1 px-4 py-6 outline-none md:px-10 md:py-10 lg:pt-4">
         {/* own row, not absolute: would collide with PageHeader actions on the right */}
-        <div className="mb-4 hidden items-center justify-end gap-2 lg:flex"><Pwa />{user.role !== "admin" && <Notifications id="d" />}<ShortcutsButton /><ThemeToggle /></div>
+        <div className="mb-4 hidden items-center justify-end gap-2 lg:flex"><Pwa /><HelpButton />{user.role !== "admin" && <Notifications id="d" />}<ShortcutsButton /><ThemeToggle /></div>
         <div className="rise mx-auto max-w-6xl">{children}</div>
       </main>
     </div>
