@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { staffPage } from "@/lib/me";
+import { entIds, staffPage } from "@/lib/me";
 import { db } from "@/lib/supabase";
-import { workingDays } from "@/lib/payroll";
+import { workDaysOf, workingDays } from "@/lib/payroll";
 import { todayIn } from "@/lib/util";
 import { AutoForm } from "@/components/auto-form";
 import { PageHeader } from "@/components/shell";
@@ -41,27 +41,29 @@ export default async function Analytics({ searchParams }: PageProps<"/admin/atte
       if ((data?.length ?? 0) < 1000) return { data: all };
     }
   };
-  const [{ data: people }, { data: offices }, { data: rows }, { data: leaves }, { data: hols }] = await Promise.all([
+  const [{ data: people }, { data: offices }, { data: rows }, { data: leaves }, { data: hols }, ent] = await Promise.all([
     emps,
-    sb.from("offices").select("id, name, work_days").order("name"),
+    sb.from("offices").select("id, name, work_days, ent_hours, ent_work_days").order("name"),
     att(),
     sb.from("leave_requests").select("employee_id, start_date, end_date").eq("status", "approved").lte("start_date", to).gte("end_date", from),
     sb.from("holidays").select("office_id, date").gte("date", from).lte("date", to),
+    entIds(),
   ]);
 
-  // working days per office (own work_days minus own + company-wide holidays)
-  const daysOf = new Map<string | null, string[]>();
-  const workDaysFor = (officeId: string | null) => {
-    if (!daysOf.has(officeId)) {
+  // working days per office and side (own work_days minus own + company-wide holidays)
+  const daysOf = new Map<string, string[]>();
+  const workDaysFor = (officeId: string | null, isEnt: boolean) => {
+    const key = `${officeId}|${isEnt}`;
+    if (!daysOf.has(key)) {
       const o = offices?.find((x) => x.id === officeId);
       const h = new Set(hols?.filter((x) => x.office_id === null || x.office_id === officeId).map((x) => x.date));
-      daysOf.set(officeId, workingDays(from, to, o?.work_days ?? [1, 2, 3, 4, 5], h));
+      daysOf.set(key, workingDays(from, to, workDaysOf(o, isEnt), h));
     }
-    return daysOf.get(officeId)!;
+    return daysOf.get(key)!;
   };
 
   const stats: Stat[] = (people ?? []).map((p) => {
-    const days = workDaysFor(p.office_id).filter((d) => (!p.joined_on || d >= p.joined_on) && (!p.exit_date || d <= p.exit_date));
+    const days = workDaysFor(p.office_id, ent.has(p.id)).filter((d) => (!p.joined_on || d >= p.joined_on) && (!p.exit_date || d <= p.exit_date));
     const mine = rows?.filter((r) => r.employee_id === p.id) ?? [];
     const leaveDays = days.filter((d) => leaves?.some((l) => l.employee_id === p.id && l.start_date <= d && l.end_date >= d) && !mine.some((r) => r.date === d)).length;
     return {

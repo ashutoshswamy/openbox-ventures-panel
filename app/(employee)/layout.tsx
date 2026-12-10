@@ -11,7 +11,7 @@ export default async function EmployeeLayout({ children }: LayoutProps<"/">) {
   // still checked in? (reminds them to check out once the workday is over)
   const [{ data: shift }, { data: office }] = await Promise.all([
     sb.rpc("my_shift"),
-    me.office_id ? sb.from("offices").select("timezone, work_start_eff, work_end_eff").eq("id", me.office_id).maybeSingle() : { data: null },
+    me.office_id ? sb.rpc("my_office") : { data: null }, // my_office: entertainment staff get their own hours
   ]);
   const checkedIn = !!shift?.id && !shift.check_out_at;
   return (

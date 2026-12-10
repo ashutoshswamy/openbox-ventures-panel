@@ -23,6 +23,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+      - run: npx next typegen # PageProps / LayoutProps / RouteContext globals live in generated .next/types
       - run: npx tsc --noEmit
       - name: RLS tests (schema + migrations on in-memory Postgres)
         run: npm run test:rls

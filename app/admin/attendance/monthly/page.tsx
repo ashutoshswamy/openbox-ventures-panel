@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { staffPage } from "@/lib/me";
+import { entIds, staffPage } from "@/lib/me";
+import { workDaysOf } from "@/lib/payroll";
 import { db } from "@/lib/supabase";
 import { eachDay, isoDow } from "@/lib/calendar";
 import { fmtTime, todayIn } from "@/lib/util";
@@ -50,12 +51,13 @@ export default async function Monthly({ searchParams }: { searchParams: Promise<
       if ((data?.length ?? 0) < 1000) return all;
     }
   };
-  const [{ data: all }, { data: offices }, rows, { data: leaves }, { data: hols }] = await Promise.all([
+  const [{ data: all }, { data: offices }, rows, { data: leaves }, { data: hols }, ent] = await Promise.all([
     emps,
-    sb.from("offices").select("id, name, work_days, timezone").order("name"),
+    sb.from("offices").select("id, name, work_days, ent_hours, ent_work_days, timezone").order("name"),
     att(),
     sb.from("leave_requests").select("employee_id, start_date, end_date").eq("status", "approved").lte("start_date", to).gte("end_date", from),
     sb.from("holidays").select("office_id, date").gte("date", from).lte("date", to),
+    entIds(),
   ]);
   const people = (all ?? []).filter((p) => !emp || p.id === emp);
   const byEmp = new Map<string, Map<string, (typeof rows)[number]>>();
@@ -64,7 +66,7 @@ export default async function Monthly({ searchParams }: { searchParams: Promise<
   const grid = people.map((p) => {
     const o = offices?.find((x) => x.id === p.office_id);
     const tz = o?.timezone ?? undefined;
-    const workDays: number[] = o?.work_days ?? [1, 2, 3, 4, 5];
+    const workDays = workDaysOf(o, ent.has(p.id));
     const hol = new Set(hols?.filter((h) => h.office_id === null || h.office_id === p.office_id).map((h) => h.date));
     const mine = byEmp.get(p.id);
     const tot = { P: 0, L: 0, H: 0, A: 0, OFF: 0 };

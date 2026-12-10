@@ -2,10 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireStaff } from "@/lib/me";
+import { entIds, requireStaff } from "@/lib/me";
 import { db } from "@/lib/supabase";
 import { SITE_URL, str, todayIn } from "@/lib/util";
-import { breakdown, daysIn, payslipEmail, workingDays } from "@/lib/payroll";
+import { breakdown, daysIn, payslipEmail, workDaysOf, workingDays } from "@/lib/payroll";
 import { mail } from "@/lib/completion";
 
 // Payroll is admin + HR only. Every write is a SQL function that re-checks role, scope and status.
@@ -48,7 +48,7 @@ export async function addSalary(fd: FormData) {
 
 // Draft sheet for a month: one line per active non-admin employee with a salary (HR: own office, admin: chosen office or all).
 // LOP days default = approved unpaid leave + absent working days.
-// ponytail: absent = working day (office work_days, not a holiday), from joined_on, before today, with no attendance and no approved leave.
+// ponytail: absent = working day (office work_days, or entertainment days for entertainment staff; not a holiday), from joined_on, before today, with no attendance and no approved leave.
 // Half-day leave counts as present. Mid-month increments aren't prorated: the salary effective on the last day applies.
 export async function createRun(fd: FormData) {
   const me = await payrollStaff();
@@ -69,12 +69,13 @@ export async function createRun(fd: FormData) {
   if (!emps?.length) return "No employees in scope";
   const ids = emps.map((e) => e.id);
 
-  const [sal, offs, hol, att, lv] = await Promise.all([
+  const [sal, offs, hol, att, lv, ent] = await Promise.all([
     sb.from("employee_salaries").select("employee_id, annual_ctc, effective_from").in("employee_id", ids).lte("effective_from", last).order("effective_from", { ascending: false }),
-    sb.from("offices").select("id, work_days"),
+    sb.from("offices").select("id, work_days, ent_hours, ent_work_days"),
     sb.from("holidays").select("office_id, date").gte("date", month).lte("date", last),
     sb.from("attendance").select("employee_id, date").in("employee_id", ids).gte("date", month).lte("date", last),
     sb.from("leave_requests").select("employee_id, start_date, end_date, half_day, type:leave_types(paid)").in("employee_id", ids).eq("status", "approved").lte("start_date", last).gte("end_date", month),
+    entIds(),
   ]);
   const err = sal.error ?? offs.error ?? hol.error ?? att.error ?? lv.error;
   if (err) return err.message;
@@ -83,7 +84,7 @@ export async function createRun(fd: FormData) {
   for (const e of emps) {
     const ctc = sal.data?.find((s) => s.employee_id === e.id)?.annual_ctc; // first = latest
     if (!ctc) continue;
-    const wd = offs.data?.find((o) => o.id === e.office_id)?.work_days ?? [1, 2, 3, 4, 5];
+    const wd = workDaysOf(offs.data?.find((o) => o.id === e.office_id), ent.has(e.id));
     const holidays = new Set(hol.data?.filter((h) => !h.office_id || h.office_id === e.office_id).map((h) => h.date));
     const days = (from: string, to: string) => (from <= to ? workingDays(from, to, wd, holidays) : []);
     const mine = lv.data?.filter((l) => l.employee_id === e.id) ?? [];

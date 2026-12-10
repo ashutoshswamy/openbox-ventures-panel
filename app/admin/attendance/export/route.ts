@@ -1,4 +1,5 @@
-import { requireStaff } from "@/lib/me";
+import { entIds, requireStaff } from "@/lib/me";
+import { workDaysOf } from "@/lib/payroll";
 import { db } from "@/lib/supabase";
 import { eachDay, isoDow, monthRange, validDay, validMonth } from "@/lib/calendar";
 import { todayIn } from "@/lib/util";
@@ -32,7 +33,7 @@ export async function GET(req: Request) {
   const who = sp.get("employee");
   const sb = db();
 
-  let emps = sb.from("employees").select("id, full_name, employee_code, designation, office_id, department_id, joined_on, exit_date, office:offices(name, work_days)").eq("active", true).not("clerk_user_id", "is", null).or("role.is.null,role.neq.admin").order("full_name");
+  let emps = sb.from("employees").select("id, full_name, employee_code, designation, office_id, department_id, joined_on, exit_date, office:offices(name, work_days, ent_hours, ent_work_days)").eq("active", true).not("clerk_user_id", "is", null).or("role.is.null,role.neq.admin").order("full_name");
   if (office) emps = emps.eq("office_id", office);
   if (who) emps = emps.eq("id", who);
   if (me.role === "manager") emps = emps.eq("department_id", me.department_id ?? "");
@@ -47,11 +48,12 @@ export async function GET(req: Request) {
       if ((data?.length ?? 0) < 1000) return all;
     }
   };
-  const [{ data: people, error }, rows, { data: leaves }, { data: hols }] = await Promise.all([
+  const [{ data: people, error }, rows, { data: leaves }, { data: hols }, ent] = await Promise.all([
     emps,
     att(),
     sb.from("leave_requests").select("employee_id, start_date, end_date, half_day, type:leave_types(name)").eq("status", "approved").lte("start_date", to).gte("end_date", from),
     sb.from("holidays").select("office_id, date").gte("date", from).lte("date", to),
+    entIds(),
   ]);
   if (error) return new Response(error.message, { status: 400 });
 
@@ -60,8 +62,8 @@ export async function GET(req: Request) {
   const codes = new Map<string, string>(); // leave codes used, for the legend
 
   const body = (people ?? []).map((p) => {
-    const o = p.office as unknown as { name: string; work_days: number[] } | null;
-    const work = o?.work_days ?? [1, 2, 3, 4, 5];
+    const o = p.office as unknown as { name: string; work_days: number[]; ent_hours: boolean; ent_work_days: number[] } | null;
+    const work = workDaysOf(o, ent.has(p.id));
     const hol = new Set(hols?.filter((h) => h.office_id === null || h.office_id === p.office_id).map((h) => h.date));
     const mine = (leaves ?? []).filter((l) => l.employee_id === p.id);
     const t = { P: 0, L: 0, H: 0, A: 0, OFF: 0, total: 0 };

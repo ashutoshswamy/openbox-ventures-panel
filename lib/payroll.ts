@@ -78,6 +78,12 @@ export const daysIn = (year: number, month: number) => new Date(year, month, 0).
 // ISO weekday 1-7 of a YYYY-MM-DD
 const isoDow = (d: string) => new Date(d + "T00:00:00Z").getUTCDay() || 7;
 
+// An employee's working weekdays: entertainment staff follow their office's entertainment days when it has them on
+// (same rule as SQL office_for()).
+export type OfficeDays = { work_days: number[] | null; ent_hours?: boolean | null; ent_work_days?: number[] | null };
+export const workDaysOf = (o: OfficeDays | null | undefined, ent: boolean): number[] =>
+  (ent && o?.ent_hours ? o.ent_work_days : o?.work_days) ?? [1, 2, 3, 4, 5];
+
 // Working days (office work_days, minus holidays) in [from, to], inclusive, as YYYY-MM-DD strings.
 export function workingDays(from: string, to: string, workDays: number[], holidays: Set<string>) {
   const out: string[] = [];

@@ -686,4 +686,17 @@ assert.match(await err("u_ent2", "select dm_with((select id from employees where
 assert.equal(await err("u_e2", "select dm_with((select id from employees where email = 'ent2@x.com'))"), "ok");
 assert.equal(await as("u_e1", `with g as (insert into channels(name, type, created_by) select 'G', 'group', id from me() returning id)
   insert into channel_members(channel_id, employee_id) select g.id, e.id from g, employees e where e.email = 'e2@x.com' returning 1`), "ERR", "no cross-side group members");
+// entertainment hours: own timings and work days when the office switches them on
+await db.exec(`reset role; update offices set ent_hours = true, ent_work_start = '14:00', ent_work_end = '23:00', ent_grace_min = 0, ent_work_days = '{6}', work_start = '09:30', dst_enabled = false where id = '${mumbaiId}';
+  delete from attendance where date = '2031-06-02';
+  insert into attendance(employee_id, date, mode, check_in_at, check_out_at)
+    select id, '2031-06-02', 'wfh', ('2031-06-02 13:00'::timestamp at time zone o.tz), ('2031-06-02 23:30'::timestamp at time zone o.tz)
+    from employees, (select timezone tz from offices where id = '${mumbaiId}') o where email in ('e2@x.com', 'm@x.com');
+  update employees set office_id = '${mumbaiId}' where email = 'm@x.com';`);
+assert.equal(await as("u_e2", "select (office_for(id)).work_start_eff from me()"), "14:00:00", "entertainment staff get the entertainment hours");
+assert.equal(await as("u_e2", "select (my_office()).work_days::text"), "{6}");
+assert.equal(await as("u_admin", "select string_agg(e.email || ':' || r.late, ',' order by e.email) from attendance_report r join employees e on e.id = r.employee_id where r.date = '2031-06-02'"), "e2@x.com:false,m@x.com:true", "13:00 is on time for 14:00 hours, late for 09:30");
+assert.equal(await as("u_e2", "select leave_days(id, '2031-06-02', '2031-06-08', false) from me()"), "1", "only their work days count");
+await db.exec(`reset role; update employees set office_id = '00000000-0000-0000-0000-00000000000a' where email = 'm@x.com'; update offices set ent_hours = false where id = '${mumbaiId}';`);
+assert.equal(await as("u_e2", "select (office_for(id)).work_start_eff from me()"), "09:30:00", "switched off: office hours");
 console.log("entertainment checks passed");

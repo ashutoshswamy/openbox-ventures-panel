@@ -23,7 +23,7 @@ export default async function Attendance({ searchParams }: PageProps<"/attendanc
   const [{ data: rows }, { data: regs }, { data: office }, { data: holidays }, { data: leaves }, { data: self }] = await Promise.all([
     sb.from("attendance_report").select("*").eq("employee_id", me.id).gte("date", from).lte("date", end).order("date", { ascending: false }),
     sb.from("regularizations").select("*").eq("employee_id", me.id).gte("date", month.from).lte("date", month.to).order("date", { ascending: false }),
-    me.office_id ? sb.from("offices").select("work_days").eq("id", me.office_id).maybeSingle() : { data: null },
+    me.office_id ? sb.rpc("my_office") : { data: null },
     sb.from("holidays").select("date, name, office_id").gte("date", from).lte("date", end),
     sb.from("leave_requests").select("start_date, end_date, type:leave_types(name)").eq("employee_id", me.id).eq("status", "approved").lte("start_date", end).gte("end_date", from),
     sb.from("employees").select("joined_on").eq("id", me.id).maybeSingle(),

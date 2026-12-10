@@ -28,7 +28,7 @@ export default async function Leave({ searchParams }: PageProps<"/leave">) {
     sb.from("holidays").select("date, name").gte("date", new Date().toISOString().slice(0, 10)).order("date").limit(8),
     sb.from("leave_requests").select("start_date, end_date, half_day, status, type:leave_types(name)").eq("employee_id", me.id).in("status", ["approved", "pending", "manager_approved"]).lte("start_date", to).gte("end_date", from),
     sb.from("holidays").select("date, name, office_id").gte("date", from).lte("date", to),
-    me.office_id ? sb.from("offices").select("work_days").eq("id", me.office_id).maybeSingle() : { data: null },
+    me.office_id ? sb.rpc("my_office") : { data: null },
   ]);
 
   const workDays = office?.work_days ?? [1, 2, 3, 4, 5];

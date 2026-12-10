@@ -14,6 +14,7 @@ export const metadata = { title: "Offices" };
 type Office = {
   id: string; name: string; address: string | null; timezone: string; lat: number | null; lng: number | null;
   radius_m: number; work_start: string; work_end: string; dst_enabled: boolean; dst_work_start: string; dst_work_end: string; work_start_eff: string; work_end_eff: string; grace_min: number; work_days: number[];
+  ent_hours: boolean; ent_work_start: string; ent_work_end: string; ent_grace_min: number; ent_work_days: number[];
   report_daily: boolean; report_weekly: boolean; report_monthly: boolean;
 };
 
@@ -42,8 +43,23 @@ function Section({ title, hint, children }: { title: string; hint: string; child
 
 const toggle = "flex cursor-pointer items-start gap-3 rounded-xl border border-line p-3.5 transition-colors hover:bg-surface-2/60 has-checked:border-primary has-checked:bg-primary-soft has-focus-visible:ring-2 has-focus-visible:ring-primary";
 
+function Days({ id, label, name, value }: { id: string; label: string; name: string; value: number[] }) {
+  return (
+    <div className="field">
+      <span id={id}>{label}</span>
+      <div role="group" aria-labelledby={id} className="flex flex-wrap gap-1.5">
+        {WEEKDAYS.map((d, i) => (
+          <label key={d} className="cursor-pointer">
+            <input type="checkbox" name={name} value={i + 1} defaultChecked={value.includes(i + 1)} className="peer sr-only" />
+            <span className="inline-block min-w-11 rounded-lg border border-line px-2.5 py-1.5 text-center text-sm text-muted transition-[background-color,border-color,color,transform] hover:border-text/30 active:scale-[0.97] peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-fg peer-focus-visible:ring-2 peer-focus-visible:ring-primary peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-surface">{d}</span>
+          </label>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function OfficeForm({ o }: { o?: Office }) {
-  const dayId = `days-${o?.id ?? "new"}`;
   return (
     <ActionForm action={saveOffice} keep={!!o} success={o ? "Office saved" : "Office created"}>
       {o && <input type="hidden" name="id" value={o.id} />}
@@ -68,17 +84,7 @@ function OfficeForm({ o }: { o?: Office }) {
         <label className="field">Work starts<input name="work_start" type="time" defaultValue={o?.work_start.slice(0, 5) ?? "09:30"} className="input tabular-nums" /></label>
         <label className="field">Work ends<input name="work_end" type="time" defaultValue={o?.work_end.slice(0, 5) ?? "18:30"} className="input tabular-nums" /></label>
         <label className="field">Late after (minutes of grace)<input name="grace_min" type="number" min={0} defaultValue={o?.grace_min ?? 15} className="input tabular-nums" /></label>
-        <div className="field">
-          <span id={dayId}>Working days</span>
-          <div role="group" aria-labelledby={dayId} className="flex flex-wrap gap-1.5">
-            {WEEKDAYS.map((d, i) => (
-              <label key={d} className="cursor-pointer">
-                <input type="checkbox" name="work_days" value={i + 1} defaultChecked={(o?.work_days ?? [1, 2, 3, 4, 5]).includes(i + 1)} className="peer sr-only" />
-                <span className="inline-block min-w-11 rounded-lg border border-line px-2.5 py-1.5 text-center text-sm text-muted transition-[background-color,border-color,color,transform] hover:border-text/30 active:scale-[0.97] peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-fg peer-focus-visible:ring-2 peer-focus-visible:ring-primary peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-surface">{d}</span>
-              </label>
-            ))}
-          </div>
-        </div>
+        <Days id={`days-${o?.id ?? "new"}`} label="Working days" name="work_days" value={o?.work_days ?? [1, 2, 3, 4, 5]} />
       </Section>
 
       <Section title="Daylight saving" hint="Switch to a second set of hours while DST is in effect, and back when it ends.">
@@ -88,6 +94,17 @@ function OfficeForm({ o }: { o?: Office }) {
         </label>
         <label className="field">DST work starts<input name="dst_work_start" type="time" defaultValue={o?.dst_work_start.slice(0, 5) ?? "09:30"} className="input tabular-nums" /></label>
         <label className="field">DST work ends<input name="dst_work_end" type="time" defaultValue={o?.dst_work_end.slice(0, 5) ?? "18:30"} className="input tabular-nums" /></label>
+      </Section>
+
+      <Section title="Entertainment hours" hint="Separate timings and working days for entertainment staff in this office. Their late marks, early leaves, absences and leave days follow these.">
+        <label className={`${toggle} sm:col-span-2`}>
+          <input type="checkbox" name="ent_hours" defaultChecked={o?.ent_hours ?? false} className="mt-0.5 size-4 accent-primary" />
+          <span className="text-sm"><span className="block font-medium">Use entertainment hours</span><span className="text-xs text-muted">When off, entertainment staff follow the office hours above.</span></span>
+        </label>
+        <label className="field">Work starts<input name="ent_work_start" type="time" defaultValue={o?.ent_work_start.slice(0, 5) ?? "10:00"} className="input tabular-nums" /></label>
+        <label className="field">Work ends<input name="ent_work_end" type="time" defaultValue={o?.ent_work_end.slice(0, 5) ?? "19:00"} className="input tabular-nums" /></label>
+        <label className="field">Late after (minutes of grace)<input name="ent_grace_min" type="number" min={0} defaultValue={o?.ent_grace_min ?? 15} className="input tabular-nums" /></label>
+        <Days id={`ent-days-${o?.id ?? "new"}`} label="Working days" name="ent_work_days" value={o?.ent_work_days ?? [1, 2, 3, 4, 5, 6]} />
       </Section>
 
       <Section title="Work reports" hint="What employees write before they can check out. Managers read these under Work reports.">
@@ -161,7 +178,7 @@ export default async function Offices({ searchParams }: PageProps<"/admin/office
           <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
             <div>
               <h2 className="text-2xl font-semibold tracking-[-0.03em]">{o ? o.name : "New office"}</h2>
-              {o && <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted"><span className="flex items-center gap-1.5"><MapPin className="size-3.5" />{o.lat == null ? "Location not set" : `${o.radius_m} m check-in radius`}</span><span>{dayRange(o.work_days)}</span><span>{REPORTS.filter(([k]) => o[k]).map(([, l]) => l).join(", ") || "No work reports"}</span></p>}
+              {o && <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted"><span className="flex items-center gap-1.5"><MapPin className="size-3.5" />{o.lat == null ? "Location not set" : `${o.radius_m} m check-in radius`}</span><span>{dayRange(o.work_days)}</span>{o.ent_hours && <span>Entertainment {o.ent_work_start.slice(0, 5)} to {o.ent_work_end.slice(0, 5)}, {dayRange(o.ent_work_days)}</span>}<span>{REPORTS.filter(([k]) => o[k]).map(([, l]) => l).join(", ") || "No work reports"}</span></p>}
             </div>
             {o && (
               <div className="flex flex-wrap items-center gap-1">

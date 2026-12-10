@@ -11,7 +11,7 @@ export async function Today({ officeId, workMode = "wfh" }: { officeId: string |
   const sb = db();
   const [{ data: shift }, { data: office }] = await Promise.all([
     sb.rpc("my_shift"),
-    officeId ? sb.from("offices").select("name, timezone, work_start_eff, work_end_eff, grace_min").eq("id", officeId).maybeSingle() : { data: null },
+    officeId ? sb.rpc("my_office") : { data: null }, // my_office: entertainment staff get their own hours
   ]);
   // shift spans midnight (e.g. 17:30-02:30), so look it up by check-in time, not calendar date
   const { data: a } = shift?.id ? await sb.from("attendance_report").select("*").eq("id", shift.id).maybeSingle() : { data: null };

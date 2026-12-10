@@ -13,7 +13,7 @@ drop table if exists
 cascade;
 
 drop function if exists
-  next_employee_code, my_role, me, is_admin, manages, owns_project, on_project, in_project, is_ent, owns_space, on_space, in_space, display_name, notify, task_changed, comment_added, is_member, distance_m, my_today,
+  next_employee_code, my_role, me, is_admin, manages, owns_project, on_project, in_project, is_ent, owns_space, on_space, in_space, office_for, my_office, display_name, notify, task_changed, comment_added, is_member, distance_m, my_today,
   check_in, check_out, leave_days, apply_leave, cancel_leave, close_year,
   create_department_channel, rename_department_channel, create_office_channel, rename_office_channel, dm_with, dm_peer, my_channels, start_call, call_ping, end_call,
   post_announcement, announce_holiday, announce_office, announce_joiner, orphan_uploads,
