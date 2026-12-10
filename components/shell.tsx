@@ -87,7 +87,7 @@ export function PageHeader({ title, sub, children }: { title: string; sub?: Reac
   );
 }
 
-export function Gate({ icon, title, children }: { icon?: React.ReactNode; title: string; children: React.ReactNode }) {
+export function Gate({ icon, title, children, action }: { icon?: React.ReactNode; title: string; children: React.ReactNode; action?: React.ReactNode }) {
   return (
     <main className="relative grid min-h-dvh place-items-center p-6">
       <ThemeToggle className="absolute top-4 right-4" />
@@ -97,9 +97,11 @@ export function Gate({ icon, title, children }: { icon?: React.ReactNode; title:
         </div>
         <h1 className="mb-2 text-xl font-semibold tracking-tight">{title}</h1>
         <div className="space-y-4 text-sm text-muted">{children}</div>
-        <SignOutButton>
-          <button className="btn mt-6"><LogOut /> Sign out</button>
-        </SignOutButton>
+        {action ?? (
+          <SignOutButton>
+            <button className="btn mt-6"><LogOut /> Sign out</button>
+          </SignOutButton>
+        )}
       </div>
     </main>
   );
