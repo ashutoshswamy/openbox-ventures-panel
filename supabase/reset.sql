@@ -7,13 +7,13 @@ drop view if exists leave_balances, attendance_report cascade;
 
 -- (announcements table, user_role type: from older schema versions, dropped if still around)
 drop table if exists
-  completion_links, employee_documents, presence, message_reactions, reviews, review_cycles, compiled_reports, work_reports, audit_log, rate_limits, call_participants, calls, payroll_lines, payroll_runs, employee_bank, employee_salaries, reminder_log, regularizations, todos, notifications, task_activity, task_comments, tasks, project_members, projects, employee_profiles, issues, messages, channel_members, channels, announcements,
+  job_applications, jobs, completion_links, employee_documents, presence, message_reactions, reviews, review_cycles, compiled_reports, work_reports, audit_log, rate_limits, call_participants, calls, payroll_lines, payroll_runs, employee_bank, employee_salaries, reminder_log, regularizations, todos, notifications, task_activity, task_comments, tasks, project_members, projects, space_members, spaces, employee_profiles, issues, messages, channel_members, channels, announcements,
   leave_carry_forward, leave_requests, leave_types, holidays,
   attendance, employees, departments, offices
 cascade;
 
 drop function if exists
-  next_employee_code, my_role, me, is_admin, manages, owns_project, on_project, in_project, display_name, notify, task_changed, comment_added, is_member, distance_m, my_today,
+  next_employee_code, my_role, me, is_admin, manages, owns_project, on_project, in_project, is_ent, owns_space, on_space, in_space, display_name, notify, task_changed, comment_added, is_member, distance_m, my_today,
   check_in, check_out, leave_days, apply_leave, cancel_leave, close_year,
   create_department_channel, rename_department_channel, create_office_channel, rename_office_channel, dm_with, dm_peer, my_channels, start_call, call_ping, end_call,
   post_announcement, announce_holiday, announce_office, announce_joiner, orphan_uploads,
@@ -22,7 +22,7 @@ drop function if exists
   import_holidays, daily_reminders, reminder_match, employees_no_cycle, request_regularization, review_regularization, update_leave_doc, review_leave,
   is_approved_run, audit, my_shift, last_workday, reports_due_on, reports_due,
   presence_ping, presence_leave, presence_list,
-  start_review_cycle, close_review_cycle, submit_self_review, submit_manager_review
+  start_review_cycle, close_review_cycle, submit_self_review, submit_manager_review, delete_review_cycle, hide_dm, can_hire, clear_salaries
 cascade;
 
 drop type if exists attendance_mode, leave_status, leave_accrual, channel_type, issue_status, payroll_status, user_role cascade;

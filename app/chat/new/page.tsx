@@ -1,7 +1,7 @@
 import { PersonSelect } from "@/components/person-select";
 import Link from "next/link";
 import { ArrowLeft, MessageCircle, UsersRound } from "lucide-react";
-import { pageMe } from "@/lib/me";
+import { pageMe, sameSide } from "@/lib/me";
 import { db } from "@/lib/supabase";
 import { ActionForm } from "@/components/action-form";
 import { Avatar } from "@/components/avatar";
@@ -15,7 +15,7 @@ export default async function NewChat() {
   // admins: one-to-one with anyone (admins included), no groups. Everyone else: no admins (they can't be messaged first).
   let q = db().from("employees").select("id, full_name, avatar_url, role").eq("active", true).not("clerk_user_id", "is", null).neq("id", me.id).order("full_name");
   if (!admin) q = q.or("role.is.null,role.neq.admin");
-  const { data: people } = await q;
+  const people = await sameSide(me, (await q).data ?? []);
 
   return (
     <div className="flex-1 overflow-y-auto p-6 md:p-8">
@@ -24,7 +24,7 @@ export default async function NewChat() {
         <div>
           <h2 className="h2"><MessageCircle /> Direct message</h2>
           <ActionForm action={openDm} className="flex gap-2">
-            <div className="flex-1"><PersonSelect name="employee_id" required ariaLabel="Person" placeholder="Search for a person" className="input h-10" options={(people ?? []).map((p) => ({ id: p.id, label: `${p.full_name}${admin && p.role === "admin" ? " (admin)" : ""}` }))} /></div>
+            <div className="flex-1"><PersonSelect name="employee_id" required ariaLabel="Person" placeholder="Search for a person" className="input h-10" options={people.map((p) => ({ id: p.id, label: `${p.full_name}${admin && p.role === "admin" ? " (admin)" : ""}` }))} /></div>
             <button className="btn btn-primary h-10">Open</button>
           </ActionForm>
         </div>

@@ -23,6 +23,60 @@ export async function createProject(fd: FormData) {
   redirect(`/projects/${data.id}`);
 }
 
+// ── entertainment spaces (RLS: entertainment staff create; the creator and admins manage) ──
+
+export async function createSpace(fd: FormData) {
+  const me = await requireMe();
+  const name = str(fd, "name");
+  if (!name) return "Name the space";
+  const { error } = await db().from("spaces").insert({ name, created_by: me.id });
+  if (error) return error.message;
+  done();
+}
+
+export async function renameSpace(fd: FormData) {
+  await requireMe();
+  const name = str(fd, "name");
+  if (!name) return "Name the space";
+  const { data, error } = await db().from("spaces").update({ name }).eq("id", str(fd, "id")).select("id");
+  if (error) return error.message;
+  if (!data?.length) return "Only the space owner can rename it";
+  done();
+}
+
+export async function deleteSpace(fd: FormData) {
+  await requireMe();
+  const { data, error } = await db().from("spaces").delete().eq("id", str(fd, "id")).select("id");
+  if (error) return error.message;
+  if (!data?.length) return "Only the space owner can delete it";
+  done();
+}
+
+export async function addSpaceMember(fd: FormData) {
+  await requireMe();
+  const { error } = await db().from("space_members").insert({ space_id: str(fd, "space_id"), employee_id: str(fd, "employee_id") });
+  if (error) return error.code === "23505" ? "Already in this space" : "You can't add this person";
+  done();
+}
+
+// owner removes anyone; a member removes themselves (leave)
+export async function removeSpaceMember(fd: FormData) {
+  await requireMe();
+  const { error } = await db().from("space_members").delete().eq("space_id", str(fd, "space_id")).eq("employee_id", str(fd, "employee_id"));
+  if (error) return error.message;
+  done();
+}
+
+export async function createBoard(fd: FormData) {
+  const me = await requireMe();
+  const name = str(fd, "name");
+  if (!name) return "Name the board";
+  const { data, error } = await db().from("projects").insert({ name, description: str(fd, "description"), created_by: me.id, space_id: str(fd, "space_id") }).select("id").single();
+  if (error) return error.message;
+  done();
+  redirect(`/projects/${data.id}`);
+}
+
 export async function updateProject(fd: FormData) {
   await requireMe();
   const name = str(fd, "name");

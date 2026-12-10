@@ -1,5 +1,5 @@
 import { Mail, MessageCircle, Search, Users } from "lucide-react";
-import { employeePage } from "@/lib/me";
+import { logisticsPage } from "@/lib/me";
 import { db } from "@/lib/supabase";
 import { ActionForm } from "@/components/action-form";
 import { AutoForm } from "@/components/auto-form";
@@ -14,7 +14,7 @@ export const metadata = { title: "Directory" };
 const SIZE = 24;
 
 export default async function Directory({ searchParams }: PageProps<"/directory">) {
-  const me = await employeePage();
+  const me = await logisticsPage();
   const { q, office, page: pg } = await searchParams;
   const { page, from, to } = pageOf(pg, SIZE);
   const sb = db();

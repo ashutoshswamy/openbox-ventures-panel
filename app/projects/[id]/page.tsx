@@ -38,7 +38,7 @@ export default async function Project({ params, searchParams }: PageProps<"/proj
   const openId = typeof sp.task === "string" ? sp.task : null;
   const sb = db();
   const [{ data: project }, { data: members }, { data: rows }, open] = await Promise.all([
-    sb.from("projects").select("id, name, description, created_by, owner:employees!projects_created_by_fkey(id, full_name, avatar_url)").eq("id", id).maybeSingle(),
+    sb.from("projects").select("id, name, description, created_by, space_id, owner:employees!projects_created_by_fkey(id, full_name, avatar_url), space:spaces(name, created_by, owner:employees!spaces_created_by_fkey(id, full_name, avatar_url), members:space_members(employee:employees(id, full_name, avatar_url)))").eq("id", id).maybeSingle(),
     sb.from("project_members").select("employee:employees(id, full_name, avatar_url)").eq("project_id", id),
     sb.from("tasks").select(cols).eq("project_id", id),
     openId
@@ -50,9 +50,11 @@ export default async function Project({ params, searchParams }: PageProps<"/proj
       : null,
   ]);
   if (!project) notFound(); // RLS: not mine
-  const owns = me.role === "admin" || project.created_by === me.id;
-  const owner = project.owner as unknown as Person | null; // null when an admin made it (admins are invisible)
-  const team = (members ?? []).map((m) => m.employee as unknown as Person | null).filter((p): p is Person => !!p);
+  // entertainment board: the space's people are the team (managed on the Spaces page), the space owner owns it too
+  const space = project.space as unknown as { name: string; created_by: string | null; owner: Person | null; members: { employee: Person | null }[] } | null;
+  const owns = me.role === "admin" || project.created_by === me.id || (!!space && space.created_by === me.id);
+  const owner = (space ? space.owner : project.owner) as unknown as Person | null; // null when an admin made it (admins are invisible)
+  const team = (space ? space.members : members ?? []).map((m) => m.employee as unknown as Person | null).filter((p): p is Person => !!p);
   const people = [...(owner ? [owner] : []), ...team]; // who tasks can be assigned to
   const all = (rows ?? []) as unknown as Row[];
   // board and list show top-level tasks; subtasks live in their parent's panel
@@ -65,7 +67,7 @@ export default async function Project({ params, searchParams }: PageProps<"/proj
     (!who || (who === "me" ? t.assignee_id === me.id : who === "none" ? !t.assignee_id : t.assignee_id === who)) && (!pri || t.priority === pri));
 
   // owner picks new members from the people they manage (same scope as the RLS add policy)
-  const candidates = owns
+  const candidates = owns && !space
     ? await (() => {
         const q = sb.from("employees").select("id, full_name").eq("active", true).in("role", ["employee", "manager", "branch_head", "hr"]).neq("id", me.id).order("full_name");
         if (me.role === "admin") return q;
@@ -81,7 +83,7 @@ export default async function Project({ params, searchParams }: PageProps<"/proj
   return (
     <>
       <PageHeader title={project.name} sub={project.description ?? `${tasks.length} tasks · ${done} done${late ? ` · ${late} overdue` : ""}`}>
-        <Link href="/projects" className="btn btn-ghost"><ArrowLeft /> Projects</Link>
+        <Link href="/projects" className="btn btn-ghost"><ArrowLeft /> {space ? space.name : "Projects"}</Link>
         <div className="flex rounded-lg border border-line p-0.5" role="group" aria-label="View">
           {([["board", "Board", SquareKanban], ["list", "List", LayoutList], ["calendar", "Calendar", CalendarDays]] as const).map(([k, label, Icon]) => (
             <Link key={k} href={`?${new URLSearchParams(Object.entries({ tab: k === "board" ? "" : k, who, pri }).filter(([, v]) => v))}`} aria-current={tab === k ? "page" : undefined} className={`btn btn-ghost h-9 ${tab === k ? "bg-surface-2" : ""}`}><Icon /> {label}</Link>
@@ -156,7 +158,7 @@ export default async function Project({ params, searchParams }: PageProps<"/proj
                 <li key={p.id} className="group flex items-center gap-2.5 text-sm">
                   <Avatar name={p.full_name} src={p.avatar_url} size="size-7 text-[11px]" />
                   <span className="flex-1 truncate">{p.full_name}</span>
-                  {(owns || p.id === me.id) && (
+                  {!space && (owns || p.id === me.id) && (
                     <ActionForm action={removeMember} success={p.id === me.id ? "You left the project" : "Removed"} confirm={p.id === me.id ? "Leave this project?" : `Remove ${p.full_name}?`}>
                       <input type="hidden" name="project_id" value={id} />
                       <input type="hidden" name="employee_id" value={p.id} />
@@ -166,7 +168,8 @@ export default async function Project({ params, searchParams }: PageProps<"/proj
                 </li>
               ))}
             </ul>
-            {owns && (
+            {space && <p className="mt-3 text-xs text-muted">Everyone in the space. Add or remove people from Spaces.</p>}
+            {owns && !space && (
               <ActionForm action={addMember} success="Member added" className="mt-3 flex gap-2">
                 <input type="hidden" name="project_id" value={id} />
                 <div className="min-w-0 flex-1"><PersonSelect name="employee_id" required placeholder="Add a person" ariaLabel="Add a person" options={addable.map((p) => ({ id: p.id, label: p.full_name }))} /></div>

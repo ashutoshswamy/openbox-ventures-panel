@@ -16,13 +16,14 @@ export type Me = {
   onboarded: boolean; // filled the personal details form
   avatar_url: string | null; // Clerk profile photo copy
   work_mode: "office" | "wfh"; // office: one geofenced Check in button; wfh: office or home buttons
+  ent: boolean; // company = entertainment: own panel (spaces), kept apart from the logistics side
 };
 export type Assigned = Me & { role: Role };
 
-const cols = "id, email, full_name, alias_name, office_id, department_id, role, avatar_url, work_mode, profile:employee_profiles(employee_id)";
+const cols = "id, email, full_name, alias_name, office_id, department_id, role, avatar_url, work_mode, profile:employee_profiles(employee_id, company)";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const toMe = ({ profile, ...e }: any, role: Role | null): Me => ({ ...e, role, onboarded: !!profile });
+const toMe = ({ profile, ...e }: any, role: Role | null): Me => ({ ...e, role, onboarded: !!profile, ent: profile?.company === "entertainment" });
 
 // Current employee, or null if not invited / deactivated.
 // First sign-in links the Clerk user to the invite row by verified email.
@@ -101,6 +102,24 @@ export async function pageMe(): Promise<Assigned> {
 export async function employeePage(): Promise<Assigned> {
   const me = await pageMe();
   if (me.role === "admin") redirect("/admin");
+  return me;
+}
+
+// Entertainment staff ids. People pickers show only the viewer's side (admins: everyone); RLS enforces it on writes.
+export const entIds = cache(async () => {
+  const { data } = await adminDb().from("employee_profiles").select("employee_id").eq("company", "entertainment");
+  return new Set((data ?? []).map((r) => r.employee_id as string));
+});
+export async function sameSide<T extends { id: string }>(me: Me, people: T[]): Promise<T[]> {
+  if (me.role === "admin") return people;
+  const ent = await entIds();
+  return people.filter((p) => ent.has(p.id) === me.ent);
+}
+
+// Logistics-only workspace pages (directory, reviews, time zones): entertainment staff go home.
+export async function logisticsPage(): Promise<Assigned> {
+  const me = await employeePage();
+  if (me.ent) redirect("/");
   return me;
 }
 

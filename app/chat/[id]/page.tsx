@@ -2,7 +2,7 @@ import { Fragment } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Bot, Building2, Check, CheckCheck, Eye, Globe, Hash, KeyRound, Lock, Megaphone, Phone, SendHorizontal, Users, Video } from "lucide-react";
-import { pageMe } from "@/lib/me";
+import { pageMe, sameSide } from "@/lib/me";
 import { adminDb, db } from "@/lib/supabase";
 import { CALL_AUDIO, CALL_ENDED, DEFAULT_TZ, dmName, fmtDate, fmtTime, splitPost, todayIn } from "@/lib/util";
 import { ActionForm } from "@/components/action-form";
@@ -140,7 +140,7 @@ export default async function Channel({ params }: PageProps<"/chat/[id]">) {
   if (canAdd) {
     const inChat = new Set(members.map((m) => m.employee_id));
     const { data: all } = await sb.from("employees").select("id, full_name").eq("active", true).not("clerk_user_id", "is", null).or("role.is.null,role.neq.admin").order("full_name");
-    addable = (all ?? []).filter((e) => !inChat.has(e.id));
+    addable = (await sameSide(me, all ?? [])).filter((e) => !inChat.has(e.id));
   }
   if (!viewOnly) await markRead(id);
   const messages = (data ?? []) as unknown as Msg[];

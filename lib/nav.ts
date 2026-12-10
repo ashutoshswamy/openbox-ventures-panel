@@ -7,6 +7,7 @@ import type { NavLink } from "@/components/nav";
 // Shell props per panel. Shared by the panel layouts and /chat (which admins and the workforce both use).
 
 export function employeeNav(me: Assigned) {
+  if (me.ent) return { panel: "Entertainment", links: entLinks, switchTo: undefined };
   const links: NavLink[] = [
     ["/", "Dashboard", "dashboard"],
     ["/projects", "Projects", "projects"],
@@ -24,6 +25,19 @@ export function employeeNav(me: Assigned) {
   const switchTo = me.role === "manager" || me.role === "branch_head" || me.role === "hr" ? me.role === "hr" ? { href: "/hr", label: "HR portal" } : { href: "/admin", label: "Manager panel" } : undefined;
   return { panel: "Workspace", links, switchTo };
 }
+
+// Entertainment staff: no logistics pages (directory, reviews, time zones); boards live in spaces
+const entLinks: NavLink[] = [
+  ["/", "Dashboard", "dashboard"],
+  ["/projects", "Spaces", "projects"],
+  ["/attendance", "Attendance", "attendance"],
+  ["/leave", "Leave", "leave"],
+  ["/chat", "Chat", "chat"],
+  ["/payslips", "Payslips", "payroll"],
+  ["/documents", "Documents", "documents"],
+  ["/profile", "My details", "profile"],
+  ["/support", "Report an issue", "support"],
+];
 
 export async function adminNav(me: Assigned) {
   const admin = me.role === "admin";

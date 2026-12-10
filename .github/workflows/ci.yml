@@ -1,0 +1,30 @@
+# Checks every push and pull request. Deploys stay with Vercel's Git integration (production from main, previews from PRs);
+# mark the "checks" job as required in branch protection so nothing unchecked reaches main.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24 # runs lib/payroll.check.mjs, which imports .ts directly
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npx tsc --noEmit
+      - name: RLS tests (schema + migrations on in-memory Postgres)
+        run: npm run test:rls
+      - name: Payroll math
+        run: node lib/payroll.check.mjs

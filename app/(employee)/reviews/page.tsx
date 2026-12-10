@@ -1,5 +1,5 @@
 import { ClipboardCheck } from "lucide-react";
-import { employeePage } from "@/lib/me";
+import { logisticsPage } from "@/lib/me";
 import { db } from "@/lib/supabase";
 import { RATINGS, fmtDate } from "@/lib/util";
 import { ActionForm } from "@/components/action-form";
@@ -9,7 +9,7 @@ import { selfReview } from "../actions";
 export const metadata = { title: "My reviews" };
 
 export default async function MyReviews() {
-  const me = await employeePage();
+  const me = await logisticsPage();
   const { data } = await db()
     .from("reviews")
     .select("*, cycle:review_cycles(name, period_start, period_end, status, created_at)")

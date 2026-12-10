@@ -58,6 +58,8 @@ flowchart TD
 | `hr` | Workspace + HR portal (`/hr`) | Own office: final leave approval, regularizations, payroll prep |
 | `admin` | Admin panel (`/admin`) only | Whole org; no attendance/leave of their own |
 
+**Entertainment staff** (`employee_profiles.company = 'entertainment'`, `me.ent`, SQL `is_ent()`) get the Entertainment panel instead of the Workspace: Spaces (`/projects`: ClickUp-style spaces holding boards; any entertainment person creates a space, the owner adds entertainment people, every space member works on all its boards), attendance, leave, chat, payslips, documents, profile. Directory, reviews and time zones redirect home (`logisticsPage()`). The two sides can't DM each other or be added to each other's groups (`dm_with`, `channel_members` add policy). Their timings come from their office: give them an office with its own hours.
+
 `manages(emp)` = admin, branch head/HR in the same `office_id`, or manager in the same `office_id` + `department_id` (never yourself).
 
 ## 3. Workspace (`/`) — every non-admin

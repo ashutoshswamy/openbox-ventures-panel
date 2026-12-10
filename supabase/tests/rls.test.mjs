@@ -39,7 +39,7 @@ await db.exec(`
   update employees set department_id = '00000000-0000-0000-0000-0000000000d1' where email in ('m@x.com', 'e1@x.com');
   insert into leave_types(name) values ('Casual');
   insert into leave_requests(employee_id, leave_type_id, start_date, end_date, days)
-    select e.id, t.id, current_date, current_date, 1 from employees e, leave_types t where e.email in ('e1@x.com', 'm@x.com');`);
+    select e.id, t.id, current_date, current_date, 1 from employees e, leave_types t where t.name = 'Casual' and e.email in ('e1@x.com', 'm@x.com');`);
 
 // role = Clerk publicMetadata.role carried in the JWT
 const roles = { u_admin: "admin", u_mgr: "manager", u_e1: "employee", u_e2: "employee", u_hr: "hr" };
@@ -99,7 +99,7 @@ await db.exec(`reset role;
     ('e3@x.com', 'E3', '00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000d2', 'u_e3', 'employee'),
     ('b@x.com',  'BH', '00000000-0000-0000-0000-00000000000a', null, 'u_bh', 'branch_head');
   insert into leave_requests(employee_id, leave_type_id, start_date, end_date, days)
-    select e.id, t.id, current_date + 1, current_date + 1, 1 from employees e, leave_types t where e.email in ('e3@x.com', 'm@x.com', 'b@x.com');`);
+    select e.id, t.id, current_date + 1, current_date + 1, 1 from employees e, leave_types t where t.name = 'Casual' and e.email in ('e3@x.com', 'm@x.com', 'b@x.com');`);
 const manages = (email) => `select manages(id) from employees where email = '${email}'`;
 assert.equal(await as("u_mgr", manages("e1@x.com")), "true", "manager: own department");
 assert.equal(await as("u_mgr", manages("e3@x.com")), "false", "manager: not other departments");
@@ -128,6 +128,7 @@ assert.equal(await as("u_e1", "insert into channels(name, type, created_by) sele
 // ── attendance RPCs ──
 await db.exec(`reset role;
   update offices set lat = 18.5204, lng = 73.8567, radius_m = 200;
+  update employees set work_mode = 'wfh' where email = 'e2@x.com';
   delete from attendance;`);
 const err = async (sub, sql) => {
   await as(sub, "select 1");
@@ -136,7 +137,8 @@ const err = async (sub, sql) => {
 assert.match(await err("u_e1", "select check_in('office')"), /Location is required/);
 assert.match(await err("u_e1", "select check_in('office', 18.5300, 73.8567)"), /must be within 200 m/); // ~1 km away
 assert.equal(await err("u_e1", "select check_in('office', 18.5210, 73.8567)"), "ok"); // ~70 m away
-assert.match(await err("u_e1", "select check_in('wfh')"), /Already checked in/);
+assert.match(await err("u_e1", "select check_in('office', 18.5210, 73.8567)"), /Already checked in/);
+assert.match(await err("u_e1", "select check_in('wfh')"), /in-office check-in/, "office-mode staff can't check in from home");
 assert.equal(await err("u_e2", "select check_in('wfh')"), "ok");
 assert.equal(await err("u_e1", "select check_out()"), "ok");
 assert.match(await err("u_e1", "select check_out()"), /No open check-in/);
@@ -145,29 +147,31 @@ assert.equal(await as("u_e1", "select mode from attendance_report"), "office");
 // ── leave RPCs ──
 await db.exec(`reset role;
   delete from leave_requests;
-  update leave_types set yearly_quota = 2, accrual = 'yearly', carry_forward_max = 5, allow_half_day = true;
+  update leave_types set yearly_quota = 2, accrual = 'yearly', allow_half_day = true;
   update offices set work_days = '{1,2,3,4,5,6,7}';
   insert into holidays(date, name) values ('2030-01-02', 'Test holiday');`);
-const typeId = await as("u_admin", "select id from leave_types limit 1");
+const typeId = await as("u_admin", "select id from leave_types where name = 'Casual'");
 const y = new Date().getFullYear();
 const leave = (s, e, half = false) => `select days from apply_leave('${typeId}', '${s}', '${e}', ${half})`;
 assert.equal(await as("u_e1", "select leave_days((select id from employees where email = 'e1@x.com'), '2030-01-01', '2030-01-03', false)"), "2", "holiday excluded");
 assert.equal(await as("u_e1", leave(`${y}-12-01`, `${y}-12-01`, true)), "0.5");
-assert.match(await err("u_e1", leave(`${y}-12-01`, `${y}-12-01`)), /Overlaps/);
-assert.match(await err("u_e1", leave(`${y}-12-10`, `${y}-12-14`)), /Not enough Casual balance: 1.5 available/);
-assert.equal(await as("u_e1", leave(`${y}-12-10`, `${y}-12-10`)), "1.0");
-assert.equal(await as("u_e1", "select balance from leave_balances"), "2.0", "pending not deducted from balance");
-assert.equal(await as("u_e2", "select count(*) from leave_balances"), "1", "only own balance");
-assert.equal(await err("u_e1", `select cancel_leave((select id from leave_requests where start_date = '${y}-12-10'))`), "ok");
+// paid leave: one request a month, one day at most; more → LOP / WFH (unpaid)
+assert.match(await err("u_e1", leave(`${y}-12-02`, `${y}-12-02`)), /Only one paid leave is allowed per month/);
+assert.match(await err("u_e1", leave(`${y}-11-10`, `${y}-11-14`)), /limited to 1 day per request/);
+const lopId = await as("u_admin", "select id from leave_types where name = 'LOP'");
+assert.match(await err("u_e1", `select apply_leave('${lopId}', '${y}-12-01', '${y}-12-01', false)`), /Overlaps/);
+assert.equal(await as("u_e1", leave(`${y}-11-10`, `${y}-11-10`)), "1.0");
+assert.equal(await as("u_e1", "select balance from leave_balances where name = 'Casual'"), "2.0", "pending not deducted from balance");
+assert.equal(await as("u_e2", "select count(distinct employee_id) from leave_balances"), "1", "only own balance");
+assert.equal(await err("u_e1", `select cancel_leave((select id from leave_requests where start_date = '${y}-11-10'))`), "ok");
 assert.match(await err("u_e2", `select cancel_leave((select id from leave_requests where start_date = '${y}-12-01'))`), /Only your own/);
 assert.equal(await as("u_mgr", review("e1@x.com")), "");
-assert.equal(await as("u_e1", "select sum(pending) from leave_balances"), "0.5", "manager_approved still counts as pending");
-assert.match(await err("u_e1", leave(`${y}-12-01`, `${y}-12-01`, true)), /Overlaps/);
+assert.equal(await as("u_e1", "select pending from leave_balances where name = 'Casual'"), "0.5", "manager_approved still counts as pending");
 assert.equal(await as("u_hr", review("e1@x.com")), "");
 assert.match(await err("u_e1", `select close_year(${y})`), /Admins only/);
 assert.equal(await err("u_admin", `select close_year(${y})`), "ok");
 await db.exec("reset role");
-assert.equal((await db.query(`select days from leave_carry_forward cf join employees e on e.id = cf.employee_id where e.email = 'e1@x.com'`)).rows[0].days, "1.5");
+assert.equal((await db.query(`select count(*) filter (where cf.days > 0)::int n from leave_carry_forward cf join employees e on e.id = cf.employee_id where e.email = 'e1@x.com'`)).rows[0].n, 0, "no carry forward");
 
 // ── attendance regularization: 5/month, HR approves ──
 const reg = (d) => `select request_regularization('${d}', 'office', '09:30', '18:30', 'forgot to check in')`;
@@ -397,7 +401,7 @@ await db.exec(`reset role; update employees set reports_to = null; delete from e
 }
 
 // ── payroll: salary privacy, sheet flow, role gates ──
-const e1 = "(select id from employees where email = 'e1@x.com')", e2 = "(select id from employees where email = 'e2@x.com')";
+const e2 = "(select id from employees where email = 'e2@x.com')";
 assert.equal(await err("u_hr", `select add_salary(${e1}, 600000, '2026-04-01', 'joining')`), "ok");
 assert.equal(await err("u_hr", `select add_salary(${e1}, 660000, '2026-10-01', 'increment')`), "ok");
 assert.match(await err("u_hr", `select add_salary(${e2}, 600000, '2026-04-01')`), /Not allowed/, "HR only own office");
@@ -486,7 +490,7 @@ assert.equal(await as("u_admin", "delete from audit_log returning 1"), "ERR", "a
   // add people to a DM you created
   assert.equal(await as("u_e1", `insert into channel_members(channel_id, employee_id) select '${dm}', id from employees where email = 'm@x.com' returning channel_id`), "ERR", "no extra members in DMs");
   // manager rewrites a leave request beyond the decision
-  await db.exec(`reset role; insert into leave_requests(employee_id, leave_type_id, start_date, end_date, days) select e.id, t.id, '2031-03-02', '2031-03-02', 1 from employees e, leave_types t where e.email = 'e1@x.com'`);
+  await db.exec(`reset role; insert into leave_requests(employee_id, leave_type_id, start_date, end_date, days) select e.id, t.id, '2031-03-02', '2031-03-02', 1 from employees e, leave_types t where t.name = 'Casual' and e.email = 'e1@x.com'`);
   assert.equal(await as("u_mgr", "update leave_requests set days = 0.5 where start_date = '2031-03-02' returning days"), "ERR", "reviewers can't edit days");
   assert.equal(await as("u_mgr", "update leave_requests set status = 'approved' where start_date = '2031-03-02' returning status"), "ERR", "reviews only via review_leave()");
   const rid = "(select id from leave_requests where start_date = '2031-03-02')";
@@ -647,3 +651,39 @@ await db.exec(`reset role; delete from attendance; insert into attendance(employ
 assert.match(await as("u_e2", "select reports_due()::text"), /daily/);
 assert.equal(await as("u_e1", "select reports_due()::text"), "{}", "office without the switches on: nothing due");
 console.log("report edge cases passed");
+
+// ── entertainment spaces: own side only ──
+roles.u_ent2 = "employee";
+await db.exec(`reset role; insert into employees(email, full_name, office_id, clerk_user_id, role) values ('ent2@x.com', 'Ent2', '${mumbaiId}', 'u_ent2', 'employee');
+  insert into employee_profiles(employee_id, date_of_birth, phone, current_address, emergency_name, emergency_relation, emergency_phone)
+    select id, '1995-05-05', '9999999999', 'Mumbai', 'Mom', 'Mother', '8888888888' from employees where email = 'ent2@x.com';
+  update employee_profiles set company = 'entertainment' where employee_id in (select id from employees where email in ('e2@x.com', 'ent2@x.com'));`);
+const space = (sub, name) => as(sub, `insert into spaces(name, created_by) select '${name}', id from me() returning name`);
+const spaceAdd = (sub, email) => as(sub, `insert into space_members(space_id, employee_id) select s.id, e.id from spaces s, employees e where s.name = 'S1' and e.email = '${email}' returning 1`);
+const board = async (sub) => {
+  await db.exec("reset role");
+  const s1 = (await db.query("select id from spaces where name = 'S1'")).rows[0].id; // outsiders can't read it, so pass it in
+  return as(sub, `insert into projects(name, created_by, space_id) select 'B1', id, '${s1}' from me() returning name`);
+};
+assert.equal(await space("u_e1", "X"), "ERR", "logistics staff can't create spaces");
+assert.equal(await space("u_e2", "S1"), "S1");
+assert.equal(await spaceAdd("u_e2", "e1@x.com"), "ERR", "no logistics people in a space");
+assert.equal(await spaceAdd("u_e2", "ent2@x.com"), "1");
+assert.equal(await board("u_e1"), "ERR", "outsider can't add a board");
+assert.equal(await board("u_ent2"), "B1", "space member adds a board");
+assert.equal(await as("u_e2", "select name from projects where space_id is not null"), "B1", "space owner sees the board");
+assert.equal(await as("u_e1", "select count(*) from spaces"), "0");
+assert.equal(await as("u_mgr", "select count(*) from projects where space_id is not null"), "0", "logistics sees no boards");
+assert.equal(await as("u_admin", "select count(*) from spaces"), "1", "admin sees all");
+const btask = (sub, assignee) => as(sub, `insert into tasks(project_id, title, created_by, assignee_id) select p.id, 'BT', (select id from me()), (select id from employees where email = '${assignee}') from projects p where p.name = 'B1' returning title`);
+assert.equal(await btask("u_e2", "ent2@x.com"), "BT", "assign to a space member");
+assert.equal(await btask("u_e2", "e1@x.com"), "ERR", "not to an outsider");
+assert.equal(await as("u_e2", "insert into project_members(project_id, employee_id) select p.id, e.id from projects p, employees e where p.name = 'B1' and e.email = 'ent2@x.com' returning 1"), "ERR", "space boards have no project members");
+assert.equal(await as("u_ent2", "delete from space_members where employee_id = (select id from me()) returning 1"), "1", "member leaves");
+assert.equal(await as("u_ent2", "select count(*) from tasks where title = 'BT'"), "0", "and loses the boards");
+// chat across sides
+assert.match(await err("u_ent2", "select dm_with((select id from employees where email = 'e1@x.com'))"), /can't message each other/);
+assert.equal(await err("u_e2", "select dm_with((select id from employees where email = 'ent2@x.com'))"), "ok");
+assert.equal(await as("u_e1", `with g as (insert into channels(name, type, created_by) select 'G', 'group', id from me() returning id)
+  insert into channel_members(channel_id, employee_id) select g.id, e.id from g, employees e where e.email = 'e2@x.com' returning 1`), "ERR", "no cross-side group members");
+console.log("entertainment checks passed");
