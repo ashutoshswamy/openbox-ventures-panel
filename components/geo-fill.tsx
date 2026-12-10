@@ -15,6 +15,7 @@ export function GeoFill() {
           ({ coords }) => {
             (form.elements.namedItem("lat") as HTMLInputElement).value = coords.latitude.toFixed(6);
             (form.elements.namedItem("lng") as HTMLInputElement).value = coords.longitude.toFixed(6);
+            form.dispatchEvent(new Event("change")); // SaveBar
             sileo.success({ title: "Location filled" });
           },
           () => sileo.warning({ title: "Location access denied", description: "Allow location in your browser to use this." }),

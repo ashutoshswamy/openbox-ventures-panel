@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Download, Presentation, Save, Trash2 } from "lucide-react";
+import { ArrowLeft, Download, Presentation, Trash2 } from "lucide-react";
 import { staffPage } from "@/lib/me";
 import { db } from "@/lib/supabase";
 import { ActionForm } from "@/components/action-form";
+import { SaveBar } from "@/components/save-bar";
 import { PrintButton } from "@/components/print-button";
 import { PageHeader } from "@/components/shell";
 import { deleteCompiled, saveCompiled } from "../actions";
@@ -45,7 +46,7 @@ export default async function Compiled({ params }: PageProps<"/admin/reports/[id
           <label className="field">Report (# title, ## person or slide, ### date, plain lines are bullets)
             <textarea name="body" required rows={20} defaultValue={r.body} className="input font-mono text-xs" />
           </label>
-          <button className="btn btn-primary"><Save /> Save</button>
+          <SaveBar />
         </ActionForm>
         <p className="mb-2 text-xs text-muted">PowerPoint: Home → New Slide → Slides from Outline, pick the .txt file.</p>
       </div>

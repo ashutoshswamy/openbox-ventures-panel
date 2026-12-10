@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft, ArrowRight, Clock, Lock, Save, Send } from "lucide-react";
+import { ArrowLeft, ArrowRight, Clock, Lock, Send } from "lucide-react";
 import { DetailsFields, req } from "@/components/details-fields";
 import { Logo } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -8,6 +8,7 @@ import { PhotoPicker } from "@/components/photo-picker";
 import { getMe } from "@/lib/me";
 import { adminDb } from "@/lib/supabase";
 import { ActionForm } from "@/components/action-form";
+import { SaveBar } from "@/components/save-bar";
 import { db } from "@/lib/supabase";
 import { SalaryBreakdown } from "@/components/salary-breakdown";
 import { LiveRefresh } from "@/components/live-refresh";
@@ -78,12 +79,12 @@ export default async function Profile() {
           <ActionForm action={saveProfile} keep success="Saved" className="rise divide-y divide-line pt-8 lg:pt-4">
             <DetailsFields fullName={me.full_name} alias={me.alias_name} p={p} bank={onboarding} />
 
-            <div className="sticky bottom-0 -mx-4 flex items-center justify-between gap-3 bg-bg/90 px-4 py-4 backdrop-blur sm:-mx-8 sm:px-8 lg:mx-0 lg:px-0">
-              <span className="text-xs text-muted">{req} Required</span>
-              <button className="btn btn-primary h-11 px-5">
-                {onboarding ? <>Save and continue <ArrowRight /></> : <><Save /> Save changes</>}
-              </button>
-            </div>
+            {onboarding ? (
+              <div className="sticky bottom-0 -mx-4 flex items-center justify-between gap-3 bg-bg/90 px-4 py-4 backdrop-blur sm:-mx-8 sm:px-8 lg:mx-0 lg:px-0">
+                <span className="text-xs text-muted">{req} Required</span>
+                <button className="btn btn-primary h-11 px-5">Save and continue <ArrowRight /></button>
+              </div>
+            ) : <SaveBar note={<>Fields marked {req} are required.</>} />}
           </ActionForm>
           {!onboarding && (
             <div className="space-y-8 border-t border-line py-10">

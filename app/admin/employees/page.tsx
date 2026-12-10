@@ -5,6 +5,7 @@ import { adminDb, db } from "@/lib/supabase";
 import { fmtDate, todayIn } from "@/lib/util";
 import { Archive, Ban, ChevronDown, Download, ClipboardList, FolderLock, Hourglass, KeyRound, Landmark, LockOpen, Mail, MailCheck, RotateCw, Save, Search, Send, ShieldCheck, Upload, UserCheck, UserCog, UserPlus, Users, UserX } from "lucide-react";
 import { ActionForm } from "@/components/action-form";
+import { SaveBar } from "@/components/save-bar";
 import { PhoneInput } from "@/components/phone-input";
 import { Avatar } from "@/components/avatar";
 import { AutoForm } from "@/components/auto-form";
@@ -134,7 +135,7 @@ function Details({ e, p }: { e: Emp; p?: Profile }) {
       <label className="field sm:col-span-2">Reason for the change
         <input name="reason" required minLength={5} maxLength={500} placeholder="e.g. Employee sent a corrected ID by email" className="input" />
       </label>
-      <div className="sm:col-span-2"><button className="btn btn-primary"><Save /> Save details</button></div>
+      <SaveBar note={<>Editing <b className="font-medium text-text">{e.full_name}</b>&apos;s details. A reason is required.</>} />
     </ActionForm>
   );
 }
@@ -420,7 +421,7 @@ export default async function Employees({ searchParams }: PageProps<"/admin/empl
                         <input type="hidden" name="id" value={e.id} />
                         <input type="hidden" name="old_role" value={r ?? ""} />
                         <Fields e={e} r={r} offices={offices ?? []} depts={depts ?? []} people={managers} />
-                        <div className="sm:col-span-2"><button className="btn btn-primary"><Save /> Save changes</button></div>
+                        <SaveBar note={<>Role and placement for <b className="font-medium text-text">{e.full_name}</b>.</>} />
                       </ActionForm>
                       </section>
                       <div className="flex flex-wrap items-center justify-end gap-2">

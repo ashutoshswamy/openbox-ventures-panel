@@ -1,5 +1,6 @@
 import { Save } from "lucide-react";
 import { ActionForm } from "@/components/action-form";
+import { SaveBar } from "@/components/save-bar";
 import { saveBank } from "@/app/profile/bank-actions";
 
 export type Bank = { holder_name: string; account_number: string; ifsc: string; bank_name: string; pan: string | null; uan: string | null; aadhaar: string | null; employee_can_edit: boolean; edit_requested_at: string | null };
@@ -16,7 +17,7 @@ export function BankForm({ bank, employeeId }: { bank?: Bank | null; employeeId?
       <label className="field">PAN<input name="pan" pattern="[A-Za-z]{5}[0-9]{4}[A-Za-z]" placeholder="ABCDE1234F" defaultValue={bank?.pan ?? ""} className="input uppercase" /></label>
       <label className="field">Aadhaar number<input name="aadhaar" inputMode="numeric" pattern="[0-9]{12}" maxLength={12} placeholder="12 digits" defaultValue={bank?.aadhaar ?? ""} className="input" /></label>
       <label className="field">UAN (optional)<input name="uan" inputMode="numeric" pattern="[0-9]{12}" defaultValue={bank?.uan ?? ""} className="input" /></label>
-      <div className="sm:col-span-2"><button className="btn btn-primary"><Save /> Save bank details</button></div>
+      <SaveBar label={<><Save /> Save bank details</>} />
     </ActionForm>
   );
 }

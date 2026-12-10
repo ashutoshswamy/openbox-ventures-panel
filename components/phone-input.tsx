@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useOnReset } from "./save-bar";
 
 // ISO country → dial code. Names come from Intl.DisplayNames, flags from regional-indicator emoji.
 const CODES = "IN:91,US:1,GB:44,AE:971,SG:65,AU:61,CA:1,DE:49,FR:33,NL:31,SA:966,QA:974,KW:965,OM:968,BH:973,NP:977,LK:94,BD:880,PK:92,BT:975,MV:960,AF:93,MM:95,TH:66,MY:60,ID:62,PH:63,VN:84,KH:855,LA:856,CN:86,HK:852,TW:886,JP:81,KR:82,NZ:64,ZA:27,NG:234,KE:254,GH:233,EG:20,MA:212,DZ:213,TN:216,ET:255,TZ:255,UG:256,IE:353,ES:34,PT:351,IT:39,CH:41,AT:43,BE:32,LU:352,SE:46,NO:47,DK:45,FI:358,IS:354,PL:48,CZ:420,SK:421,HU:36,RO:40,BG:359,GR:30,TR:90,CY:357,MT:356,UA:380,RU:7,KZ:7,UZ:998,GE:995,AM:374,AZ:994,IL:972,JO:962,LB:961,IQ:964,IR:98,MX:52,BR:55,AR:54,CL:56,CO:57,PE:51,VE:58,EC:593,UY:598,PA:507,CR:506,DO:1,JM:1,TT:1,MU:230,FJ:679";
@@ -28,9 +29,11 @@ export function PhoneInput({ name, defaultValue = "", required, placeholder, aut
   const [init] = useState(() => split(defaultValue));
   const [iso, setIso] = useState(init[0]);
   const [num, setNum] = useState(init[1]);
+  const box = useRef<HTMLSpanElement>(null);
+  useOnReset(box, () => { setIso(init[0]); setNum(init[1]); });
   const dial = LIST.find((c) => c.iso === iso)!.dial;
   return (
-    <span className="flex gap-2">
+    <span ref={box} className="flex gap-2">
       <select value={iso} onChange={(e) => setIso(e.target.value)} className={`${className} w-auto max-w-[45%] shrink-0`} aria-label="Country code">
         {LIST.map((c) => <option key={c.iso} value={c.iso}>{c.label}</option>)}
       </select>

@@ -5,12 +5,12 @@ import { redirect } from "next/navigation";
 import { requireMe, requireStaff } from "@/lib/me";
 import { db } from "@/lib/supabase";
 import { str } from "@/lib/util";
-import { PRIORITY, STATUS } from "@/lib/projects";
+import { isStatusKey, PRIORITY } from "@/lib/projects";
 
 // RLS (projects migration) decides who may touch which project; these only shape the writes.
 
 const done = () => revalidatePath("/", "layout"); // dashboard reminders read tasks too
-const status = (v: unknown) => (typeof v === "string" && v in STATUS ? v : "todo");
+const status = (v: unknown) => (isStatusKey(v) ? v : "todo"); // RLS checks it is a column of the board
 const priority = (v: unknown) => (typeof v === "string" && v in PRIORITY ? v : "normal");
 
 export async function createProject(fd: FormData) {
@@ -75,6 +75,58 @@ export async function createBoard(fd: FormData) {
   if (error) return error.message;
   done();
   redirect(`/projects/${data.id}`);
+}
+
+// ── space columns (RLS: anyone in the space; todo / done and columns with tasks can't be removed) ──
+
+export async function addColumn(fd: FormData) {
+  await requireMe();
+  const name = str(fd, "name");
+  const space_id = str(fd, "space_id");
+  if (!name || !space_id) return "Name the column";
+  const sb = db();
+  // new columns go before Done
+  const { data: cols } = await sb.from("space_columns").select("key, position").eq("space_id", space_id);
+  const before = Math.max(0, ...(cols ?? []).filter((c) => c.key !== "done").map((c) => c.position));
+  const doneAt = cols?.find((c) => c.key === "done")?.position ?? before + 2;
+  const { error } = await sb.from("space_columns").insert({ space_id, key: `c_${crypto.randomUUID().replace(/-/g, "").slice(0, 10)}`, name, position: (before + doneAt) / 2 });
+  if (error) return error.message;
+  done();
+}
+
+export async function renameColumn(fd: FormData) {
+  await requireMe();
+  const name = str(fd, "name");
+  if (!name) return "Name the column";
+  const { data, error } = await db().from("space_columns").update({ name }).eq("space_id", str(fd, "space_id")).eq("key", str(fd, "key")).select("key");
+  if (error) return error.message;
+  if (!data?.length) return "This column is gone";
+  done();
+}
+
+// swap with the neighbour on the left (-1) or right (1)
+export async function moveColumn(spaceId: string, key: string, dir: -1 | 1) {
+  await requireMe();
+  const sb = db();
+  const { data: cols } = await sb.from("space_columns").select("key, position").eq("space_id", spaceId).order("position");
+  const i = cols?.findIndex((c) => c.key === key) ?? -1;
+  const other = cols?.[i + dir];
+  if (i < 0 || !other) return;
+  const me = cols![i];
+  const [a, b] = await Promise.all([
+    sb.from("space_columns").update({ position: other.position }).eq("space_id", spaceId).eq("key", me.key),
+    sb.from("space_columns").update({ position: me.position }).eq("space_id", spaceId).eq("key", other.key),
+  ]);
+  if (a.error || b.error) return (a.error ?? b.error)!.message;
+  done();
+}
+
+export async function deleteColumn(fd: FormData) {
+  await requireMe();
+  const { data, error } = await db().from("space_columns").delete().eq("space_id", str(fd, "space_id")).eq("key", str(fd, "key")).select("key");
+  if (error) return error.message;
+  if (!data?.length) return "Move its tasks out first. To do and Done always stay.";
+  done();
 }
 
 export async function updateProject(fd: FormData) {
@@ -143,7 +195,7 @@ export async function updateTask(fd: FormData) {
 // board drag and drop (position = new place in the column), subtask checkbox (status only)
 export async function moveTask(id: string, to: string, position?: unknown) {
   await requireMe();
-  if (!(to in STATUS)) return "Unknown column";
+  if (!isStatusKey(to)) return "Unknown column";
   const at = typeof position === "number" && Number.isFinite(position) ? { position } : {};
   const { data, error } = await db().from("tasks").update({ status: to, ...at }).eq("id", id).select("id");
   if (error) return error.message;

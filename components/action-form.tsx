@@ -52,6 +52,7 @@ export function ActionForm({
             if (success !== false) sileo.success({ title: success ?? "Done" });
             if (btn) { btn.setAttribute("data-done", ""); setTimeout(() => btn.removeAttribute("data-done"), 1400); }
             if (!keep) form.reset();
+            form.dispatchEvent(new Event("saved")); // SaveBar: the current values are the saved ones now
           }
           busy.current = false;
         });

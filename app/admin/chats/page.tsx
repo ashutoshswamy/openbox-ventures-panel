@@ -1,7 +1,8 @@
 import { adminPage } from "@/lib/me";
 import { db } from "@/lib/supabase";
-import { ChevronDown, Hash, MessagesSquare, Plus, Save, Trash2, Users } from "lucide-react";
+import { ChevronDown, Hash, MessagesSquare, Plus, Trash2, Users } from "lucide-react";
 import { ActionForm } from "@/components/action-form";
+import { SaveBar } from "@/components/save-bar";
 import { Avatar } from "@/components/avatar";
 import { PageHeader } from "@/components/shell";
 import { deleteChat, saveChat } from "../actions";
@@ -70,7 +71,7 @@ export default async function Chats() {
               <input type="hidden" name="id" value={c.id} />
               <label className="field sm:col-span-2">Chat name<input name="name" required maxLength={100} defaultValue={c.name} className="input" /></label>
               <Members people={ppl} picked={new Set(c.members.map((m) => m.employee_id))} />
-              <div><button className="btn btn-primary"><Save /> Save</button></div>
+              <SaveBar />
             </ActionForm>
             <ActionForm action={deleteChat} confirm={`Delete ${c.name}? All its messages are deleted too.`} className="mt-3">
               <input type="hidden" name="id" value={c.id} />

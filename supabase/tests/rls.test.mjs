@@ -681,6 +681,18 @@ assert.equal(await btask("u_e2", "e1@x.com"), "ERR", "not to an outsider");
 assert.equal(await as("u_e2", "insert into project_members(project_id, employee_id) select p.id, e.id from projects p, employees e where p.name = 'B1' and e.email = 'ent2@x.com' returning 1"), "ERR", "space boards have no project members");
 assert.equal(await as("u_ent2", "delete from space_members where employee_id = (select id from me()) returning 1"), "1", "member leaves");
 assert.equal(await as("u_ent2", "select count(*) from tasks where title = 'BT'"), "0", "and loses the boards");
+// space columns: seeded, shared by the space's boards, custom ones added / renamed / removed when empty
+assert.equal(await as("u_e2", "select string_agg(key, ',' order by position) from space_columns"), "todo,in_progress,review,done");
+assert.equal(await as("u_e1", "select count(*) from space_columns"), "0", "outsiders see none");
+assert.equal(await as("u_e2", "insert into space_columns(space_id, key, name, position) select id, 'c_shoot', 'Shoot', 4 from spaces where name = 'S1' returning key"), "c_shoot");
+assert.equal(await as("u_e2", "insert into space_columns(space_id, key, name, position) select id, 'todo2', 'X', 5 from spaces where name = 'S1' returning key"), "ERR", "custom keys only");
+assert.equal(await as("u_e2", "update space_columns set name = 'Backlog' where key = 'todo' returning name"), "Backlog");
+assert.equal(await as("u_e2", "update tasks set status = 'c_shoot', assignee_id = null where title = 'BT' returning status"), "c_shoot", "move into a custom column");
+assert.equal(await as("u_e2", "update tasks set status = 'nope' where title = 'BT' returning status"), "ERR", "not a column of this space");
+assert.equal(await as("u_e2", "delete from space_columns where key = 'c_shoot' returning 1"), "", "column with tasks stays");
+assert.equal(await as("u_e2", "delete from space_columns where key = 'done' returning 1"), "", "done always exists");
+assert.equal(await as("u_e2", "update tasks set status = 'done' where title = 'BT' returning status"), "done");
+assert.equal(await as("u_e2", "delete from space_columns where key = 'c_shoot' returning 1"), "1", "empty custom column goes");
 // chat across sides
 assert.match(await err("u_ent2", "select dm_with((select id from employees where email = 'e1@x.com'))"), /can't message each other/);
 assert.equal(await err("u_e2", "select dm_with((select id from employees where email = 'ent2@x.com'))"), "ok");

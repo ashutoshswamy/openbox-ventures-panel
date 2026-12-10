@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useOnReset } from "./save-bar";
 
 type Opt = { id: string; label: string };
 
@@ -21,9 +22,12 @@ export function PersonSelect({ name, options, defaultValue = "", empty, placehol
 
   useEffect(() => { text.current?.setCustomValidity(required && !id ? "Pick a person from the list" : ""); }, [id, required]);
 
+  useOnReset(hidden, () => { setId(defaultValue ?? ""); setQ(null); if (hidden.current) hidden.current.value = defaultValue ?? ""; });
+
   const pick = (o: Opt) => {
     setId(o.id); setQ(null); setOpen(false);
     if (hidden.current) hidden.current.value = o.id; // set now so requestSubmit below reads it
+    hidden.current?.dispatchEvent(new Event("change", { bubbles: true })); // hidden inputs fire no events of their own (SaveBar)
     if (submitOnPick) hidden.current?.form?.requestSubmit();
   };
 

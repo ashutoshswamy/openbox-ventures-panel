@@ -3,7 +3,7 @@ import { FolderKanban, FolderPlus, LogOut, Plus, Save, Settings, SquareKanban, T
 import { pageMe, sameSide, type Assigned } from "@/lib/me";
 import { db } from "@/lib/supabase";
 import { fmtDate, todayIn } from "@/lib/util";
-import { byPriority, PRIORITY, STATUS, type Card } from "@/lib/projects";
+import { byPriority, PRIORITY, statusName, DEFAULT_COLUMNS, type Card, type Column } from "@/lib/projects";
 import { ActionForm } from "@/components/action-form";
 import { Avatar } from "@/components/avatar";
 import { PersonSelect } from "@/components/person-select";
@@ -12,17 +12,19 @@ import { addSpaceMember, createBoard, createProject, createSpace, deleteSpace, r
 
 export const metadata = { title: "Projects" };
 
-type MyTask = Card & { project_id: string; project: { name: string } };
+type MyTask = Card & { project_id: string; project: { name: string; space_id: string | null } };
 
 // Logistics: projects. Entertainment (me.ent): the same boards, grouped in spaces.
 export default async function Projects() {
   const me = await pageMe();
   const sb = db();
   // RLS: projects I own or am a member of, boards in my spaces (admins: all)
-  const [{ data: projects }, { data: mine }] = await Promise.all([
+  const [{ data: projects }, { data: mine }, { data: spaceCols }] = await Promise.all([
     sb.from("projects").select("id, name, description, space_id, tasks(status, due_on, parent_id)").order("created_at", { ascending: false }),
-    sb.from("tasks").select("id, title, status, priority, due_on, project_id, project:projects(name)").eq("assignee_id", me.id).neq("status", "done"),
+    sb.from("tasks").select("id, title, status, priority, due_on, project_id, project:projects(name, space_id)").eq("assignee_id", me.id).neq("status", "done"),
+    me.ent ? sb.from("space_columns").select("space_id, key, name") : { data: [] }, // status names for space boards
   ]);
+  const colsOf = (spaceId: string | null): Column[] => spaceId ? (spaceCols ?? []).filter((c) => c.space_id === spaceId) : DEFAULT_COLUMNS;
   const today = todayIn();
   const tasks = ((mine ?? []) as unknown as MyTask[]).sort(byPriority);
   const groups: [string, MyTask[], string][] = [
@@ -93,7 +95,7 @@ export default async function Projects() {
                         <Link href={`/projects/${t.project_id}?task=${t.id}`} className="flex items-start gap-3 py-2 hover:text-text">
                           <div className="min-w-0 flex-1">
                             <p className="text-sm leading-snug break-words">{t.title}</p>
-                            <p className="text-xs text-muted">{t.project.name} · {STATUS[t.status]}{t.due_on && ` · ${fmtDate(t.due_on)}`}</p>
+                            <p className="text-xs text-muted">{t.project.name} · {statusName(colsOf(t.project.space_id), t.status)}{t.due_on && ` · ${fmtDate(t.due_on)}`}</p>
                           </div>
                           {t.priority !== "normal" && <span className={`badge shrink-0 ${PRIORITY[t.priority][1]}`}>{PRIORITY[t.priority][0]}</span>}
                         </Link>
@@ -161,7 +163,7 @@ async function SpaceList({ me, boards }: { me: Assigned; boards: BoardInfo[] }) 
         return (
           <section key={s.id} aria-label={s.name}>
             <div className="mb-3 flex flex-wrap items-center gap-3">
-              <h2 className="h2 mb-0 min-w-0 flex-1 break-words"><FolderKanban /> {s.name} <span className="font-normal text-muted tabular-nums">{inSpace.length}</span></h2>
+              <h2 className="h2 mb-0 min-w-0 flex-1 break-words"><Link href={`/projects/space/${s.id}`} className="inline-flex items-center gap-2 hover:underline"><FolderKanban /> {s.name}</Link> <span className="font-normal text-muted tabular-nums">{inSpace.length}</span></h2>
               <div className="flex -space-x-1.5" aria-label={`${team.length} people`}>
                 {team.slice(0, 6).map((p) => <span key={p.id} title={p.full_name}><Avatar name={p.full_name} src={p.avatar_url} size="size-7 text-[11px] ring-2 ring-surface" /></span>)}
                 {team.length > 6 && <span className="grid size-7 place-items-center rounded-full bg-surface-2 text-[11px] ring-2 ring-surface">+{team.length - 6}</span>}

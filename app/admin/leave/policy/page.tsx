@@ -2,8 +2,9 @@ import { adminPage } from "@/lib/me";
 import { db } from "@/lib/supabase";
 import { fmtDate } from "@/lib/util";
 import Link from "next/link";
-import { ArrowLeft, ChevronDown, PartyPopper, Plus, Save, Tag, Trash2, Upload } from "lucide-react";
+import { ArrowLeft, ChevronDown, PartyPopper, Plus, Tag, Trash2, Upload } from "lucide-react";
 import { ActionForm } from "@/components/action-form";
+import { SaveBar } from "@/components/save-bar";
 import { PageHeader } from "@/components/shell";
 import { deleteHoliday, saveHoliday, saveLeaveType } from "../../actions";
 import { importHolidays } from "./holiday-actions";
@@ -33,7 +34,7 @@ function TypeForm({ t }: { t?: LeaveType }) {
         <label className="check"><input type="checkbox" name="allow_half_day" defaultChecked={t?.allow_half_day ?? true} /> Half days allowed</label>
         <label className="check"><input type="checkbox" name="active" defaultChecked={t?.active ?? true} /> Active</label>
       </div>
-      <div>{t ? <button className="btn btn-primary"><Save /> Save changes</button> : <button className="btn btn-primary"><Plus /> Add leave type</button>}</div>
+      {t ? <SaveBar note={<>Changes apply to everyone&apos;s <b className="font-medium text-text">{t.name}</b> leave.</>} /> : <div><button className="btn btn-primary"><Plus /> Add leave type</button></div>}
     </ActionForm>
   );
 }

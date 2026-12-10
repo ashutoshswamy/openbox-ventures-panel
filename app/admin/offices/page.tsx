@@ -2,8 +2,9 @@ import { adminPage } from "@/lib/me";
 import { db } from "@/lib/supabase";
 import { DEFAULT_TZ, WEEKDAYS } from "@/lib/util";
 import Link from "next/link";
-import { Building2, ExternalLink, MapPin, Network, Plus, Save, TriangleAlert, Trash2, Users } from "lucide-react";
+import { Building2, ExternalLink, MapPin, Network, Plus, TriangleAlert, Trash2, Users } from "lucide-react";
 import { ActionForm } from "@/components/action-form";
+import { SaveBar } from "@/components/save-bar";
 import { PageHeader } from "@/components/shell";
 import { GeoFill } from "@/components/geo-fill";
 import { LocalTime } from "@/components/local-time";
@@ -119,10 +120,12 @@ function OfficeForm({ o }: { o?: Office }) {
       </Section>
 
       {/* stays in view while you scroll a long form */}
-      <div className="sticky bottom-4 z-10 mt-2 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface/95 p-3 pl-4 shadow-lg backdrop-blur">
-        <p className="text-sm text-muted">{o ? <>Changes apply to everyone in <b className="font-medium text-text">{o.name}</b>.</> : "The office is created empty. Add departments and invite people next."}</p>
-        {o ? <button className="btn btn-primary"><Save /> Save changes</button> : <button className="btn btn-primary"><Plus /> Create office</button>}
-      </div>
+      {o ? <SaveBar note={<>Changes apply to everyone in <b className="font-medium text-text">{o.name}</b>.</>} /> : (
+        <div className="sticky bottom-4 z-10 mt-2 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface/95 p-3 pl-4 shadow-lg backdrop-blur">
+          <p className="text-sm text-muted">The office is created empty. Add departments and invite people next.</p>
+          <button className="btn btn-primary"><Plus /> Create office</button>
+        </div>
+      )}
     </ActionForm>
   );
 }
