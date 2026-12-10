@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { FolderKanban, FolderPlus, LogOut, Plus, Save, Settings, SquareKanban, Trash2, UserPlus, X } from "lucide-react";
+import { Folder, FolderKanban, FolderPlus, LogOut, Plus, Save, Settings, SquareKanban, Trash2, UserPlus, X } from "lucide-react";
 import { pageMe, sameSide, type Assigned } from "@/lib/me";
 import { db } from "@/lib/supabase";
 import { fmtDate, todayIn } from "@/lib/util";
@@ -20,8 +20,8 @@ export default async function Projects() {
   const sb = db();
   // RLS: projects I own or am a member of, boards in my spaces (admins: all)
   const [{ data: projects }, { data: mine }, { data: spaceCols }] = await Promise.all([
-    sb.from("projects").select("id, name, description, space_id, tasks(status, due_on, parent_id)").order("created_at", { ascending: false }),
-    sb.from("tasks").select("id, title, status, priority, due_on, project_id, project:projects(name, space_id)").eq("assignee_id", me.id).neq("status", "done"),
+    sb.from("projects").select("id, name, description, space_id, folder_id, tasks(status, due_on, parent_id)").order("created_at", { ascending: false }),
+    sb.from("tasks").select("id, title, status, priority, due_on, project_id, project:projects(name, space_id), mine:task_assignees!inner(employee_id)").eq("mine.employee_id", me.id).neq("status", "done"),
     me.ent ? sb.from("space_columns").select("space_id, key, name") : { data: [] }, // status names for space boards
   ]);
   const colsOf = (spaceId: string | null): Column[] => spaceId ? (spaceCols ?? []).filter((c) => c.space_id === spaceId) : DEFAULT_COLUMNS;
@@ -114,7 +114,7 @@ export default async function Projects() {
   );
 }
 
-type BoardInfo = { id: string; name: string; description: string | null; space_id: string | null; total: number; done: number; late: number };
+type BoardInfo = { id: string; name: string; description: string | null; space_id: string | null; folder_id: string | null; total: number; done: number; late: number };
 
 const pop = "absolute right-0 z-20 mt-2 w-[min(22rem,calc(100vw-2rem))] space-y-4 rounded-2xl border border-line bg-surface p-5 shadow-lg";
 const bare = "list-none [&::-webkit-details-marker]:hidden";
@@ -143,12 +143,12 @@ function BoardCard({ p }: { p: BoardInfo }) {
 // ── Entertainment: spaces hold boards; a space's people work on every board in it ──
 
 type Person = { id: string; full_name: string; avatar_url: string | null };
-type Space = { id: string; name: string; created_by: string | null; owner: Person | null; members: { employee: Person | null }[] };
+type Space = { id: string; name: string; created_by: string | null; owner: Person | null; members: { employee: Person | null }[]; folders: { id: string; name: string }[] };
 
 async function SpaceList({ me, boards }: { me: Assigned; boards: BoardInfo[] }) {
   const sb = db();
   const [{ data }, { data: staff }] = await Promise.all([
-    sb.from("spaces").select("id, name, created_by, owner:employees!spaces_created_by_fkey(id, full_name, avatar_url), members:space_members(employee:employees(id, full_name, avatar_url))").order("created_at"),
+    sb.from("spaces").select("id, name, created_by, owner:employees!spaces_created_by_fkey(id, full_name, avatar_url), members:space_members(employee:employees(id, full_name, avatar_url)), folders:space_folders(id, name)").order("created_at"),
     sb.from("employees").select("id, full_name").eq("active", true).not("clerk_user_id", "is", null).or("role.is.null,role.neq.admin").order("full_name"),
   ]);
   const spaces = (data ?? []) as unknown as Space[];
@@ -160,6 +160,7 @@ async function SpaceList({ me, boards }: { me: Assigned; boards: BoardInfo[] }) 
         const team = [...(s.owner ? [s.owner] : []), ...s.members.map((m) => m.employee).filter((p): p is Person => !!p)];
         const addable = colleagues.filter((c) => !team.some((t) => t.id === c.id));
         const inSpace = boards.filter((b) => b.space_id === s.id);
+        const folders = [...s.folders].sort((a, b) => a.name.localeCompare(b.name));
         return (
           <section key={s.id} aria-label={s.name}>
             <div className="mb-3 flex flex-wrap items-center gap-3">
@@ -174,6 +175,14 @@ async function SpaceList({ me, boards }: { me: Assigned; boards: BoardInfo[] }) 
                   <input type="hidden" name="space_id" value={s.id} />
                   <label className="field">Name<input name="name" required maxLength={120} placeholder="Shoot schedule" className="input" autoFocus /></label>
                   <label className="field">Description<textarea name="description" maxLength={2000} rows={3} className="input" /></label>
+                  {folders.length > 0 && (
+                    <label className="field">Folder
+                      <select name="folder_id" defaultValue="" className="input">
+                        <option value="">No folder</option>
+                        {folders.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+                      </select>
+                    </label>
+                  )}
                   <button className="btn btn-primary w-full"><SquareKanban /> Create board</button>
                 </ActionForm>
               </details>
@@ -219,7 +228,17 @@ async function SpaceList({ me, boards }: { me: Assigned; boards: BoardInfo[] }) 
               </details>
             </div>
             {inSpace.length ? (
-              <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">{inSpace.map((p) => <BoardCard key={p.id} p={p} />)}</div>
+              <div className="space-y-5">
+                {[{ id: null, name: "" }, ...folders].map((f) => {
+                  const list = inSpace.filter((b) => b.folder_id === f.id);
+                  return list.length > 0 && (
+                    <div key={f.id ?? ""}>
+                      {f.id && <h3 className="mb-2 flex items-center gap-2 text-sm font-medium text-muted"><Folder className="size-4" /> {f.name}</h3>}
+                      <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">{list.map((p) => <BoardCard key={p.id} p={p} />)}</div>
+                    </div>
+                  );
+                })}
+              </div>
             ) : (
               <p className="empty"><SquareKanban /> No boards yet. Add one with + Board.</p>
             )}

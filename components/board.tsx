@@ -1,30 +1,29 @@
 "use client";
 
-import { useOptimistic, useState, useTransition } from "react";
+import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { sileo } from "sileo";
-import { ArrowLeft, ArrowRight, Ellipsis, ListChecks, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Ellipsis, ListChecks, ListTodo, Plus, Trash2 } from "lucide-react";
 import { addColumn, deleteColumn, moveColumn, moveTask, renameColumn } from "@/app/projects/actions";
-import { PRIORITY, type Card, type Column } from "@/lib/projects";
+import { PRIORITY, tagTone, type Card, type Column } from "@/lib/projects";
 import { ActionForm } from "./action-form";
 import { fmtDate } from "@/lib/util";
 import { Avatar } from "./avatar";
 
 const byPosition = (a: Card, b: Card) => a.position - b.position;
 
-// Kanban columns by status, cards in their saved order. Native drag and drop (mouse): drop on a card = place above it,
-// on the column's empty space = last. Keyboard / touch users change status in the task panel.
+// Kanban columns by status, cards in their saved order. Drop on a card = place above it, on the column's empty space = last.
+// Mouse: native drag and drop. Touch: press and hold a card (350 ms), then drag; a quick swipe still scrolls.
+// Keyboard users change status in the task panel.
 // base = the page's query string (tab, filters), kept on card links. spaceId: columns are the space's, editable here.
 export function Board({ tasks, today, base, columns, spaceId }: { tasks: Card[]; today: string; base: string; columns: Column[]; spaceId?: string }) {
   const [shown, move] = useOptimistic(tasks, (ts, m: { id: string; status: string; position: number }) => ts.map((t) => (t.id === m.id ? { ...t, ...m } : t)));
   const [, start] = useTransition();
   const [over, setOver] = useState<string | null>(null);
+  const [ghost, setGhost] = useState<{ id: string; x: number; y: number } | null>(null);
+  const touch = useRef<{ id: string; x: number; y: number; on: boolean; timer: number } | null>(null);
 
-  const drop = (e: React.DragEvent, status: string, before?: string) => {
-    e.preventDefault();
-    e.stopPropagation(); // a card drop must not also run its column's
-    setOver(null);
-    const id = e.dataTransfer.getData("text/plain");
+  const place = (id: string, status: string, before?: string) => {
     if (!id || id === before) return;
     const col = shown.filter((t) => t.status === status && t.id !== id).sort(byPosition);
     const i = before ? col.findIndex((t) => t.id === before) : -1;
@@ -36,6 +35,70 @@ export function Board({ tasks, today, base, columns, spaceId }: { tasks: Card[];
       if (err) sileo.error({ title: "Couldn't move the task", description: err });
     });
   };
+  const placeRef = useRef(place);
+  useEffect(() => { placeRef.current = place; });
+
+  const drop = (e: React.DragEvent, status: string, before?: string) => {
+    e.preventDefault();
+    e.stopPropagation(); // a card drop must not also run its column's
+    setOver(null);
+    place(e.dataTransfer.getData("text/plain"), status, before);
+  };
+
+  // touch drag: document listeners so the page doesn't scroll while a card is held (touchmove must be non-passive)
+  useEffect(() => {
+    const at = (x: number, y: number) => {
+      const hit = document.elementFromPoint(x, y);
+      return { col: hit?.closest<HTMLElement>("[data-col]")?.dataset.col, card: hit?.closest<HTMLElement>("[data-card]")?.dataset.card };
+    };
+    const moveT = (e: TouchEvent) => {
+      const d = touch.current;
+      const t = e.touches[0];
+      if (!d || !t) return;
+      if (!d.on) {
+        if (Math.hypot(t.clientX - d.x, t.clientY - d.y) > 8) { clearTimeout(d.timer); touch.current = null; } // a scroll, not a hold
+        return;
+      }
+      e.preventDefault();
+      setGhost({ id: d.id, x: t.clientX, y: t.clientY });
+      setOver(at(t.clientX, t.clientY).col ?? null);
+    };
+    const end = (e: TouchEvent) => {
+      const d = touch.current;
+      touch.current = null;
+      if (!d) return;
+      clearTimeout(d.timer);
+      if (!d.on) return;
+      e.preventDefault(); // no click: the card link must not open
+      setGhost(null);
+      setOver(null);
+      const t = e.changedTouches[0];
+      const { col, card } = at(t.clientX, t.clientY);
+      if (col) placeRef.current(d.id, col, card);
+    };
+    const cancel = () => { if (touch.current) clearTimeout(touch.current.timer); touch.current = null; setGhost(null); setOver(null); };
+    document.addEventListener("touchmove", moveT, { passive: false });
+    document.addEventListener("touchend", end, { passive: false });
+    document.addEventListener("touchcancel", cancel);
+    return () => {
+      document.removeEventListener("touchmove", moveT);
+      document.removeEventListener("touchend", end);
+      document.removeEventListener("touchcancel", cancel);
+    };
+  }, []);
+
+  const hold = (e: React.TouchEvent, id: string) => {
+    const t = e.touches[0];
+    const d = { id, x: t.clientX, y: t.clientY, on: false, timer: 0 };
+    d.timer = window.setTimeout(() => {
+      if (touch.current !== d) return;
+      d.on = true;
+      setGhost({ id, x: d.x, y: d.y });
+      navigator.vibrate?.(15);
+    }, 350);
+    touch.current = d;
+  };
+  const dragged = ghost && shown.find((t) => t.id === ghost.id);
 
   return (
     <div className="grid auto-cols-[minmax(15rem,1fr)] grid-flow-col gap-4 overflow-x-auto pb-2">
@@ -44,6 +107,7 @@ export function Board({ tasks, today, base, columns, spaceId }: { tasks: Card[];
         return (
           <section
             key={s}
+            data-col={s}
             aria-label={name}
             onDragOver={(e) => { e.preventDefault(); setOver(s); }}
             onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(null); }}
@@ -57,21 +121,17 @@ export function Board({ tasks, today, base, columns, spaceId }: { tasks: Card[];
             {col.map((t) => (
               <Link
                 key={t.id}
+                data-card={t.id}
                 href={`?${base ? base + "&" : ""}task=${t.id}`}
                 scroll={false}
                 draggable
                 onDragStart={(e) => e.dataTransfer.setData("text/plain", t.id)}
                 onDrop={(e) => drop(e, s, t.id)}
-                className="block cursor-grab rounded-xl border border-line bg-surface p-3 shadow-[0_1px_2px_rgb(24_24_27/0.05)] transition hover:border-text/30 active:cursor-grabbing"
+                onTouchStart={(e) => hold(e, t.id)}
+                onContextMenu={(e) => { if (touch.current) e.preventDefault(); }}
+                className={`block cursor-grab rounded-xl border border-line bg-surface p-3 shadow-[0_1px_2px_rgb(24_24_27/0.05)] transition select-none [-webkit-touch-callout:none] hover:border-text/30 active:cursor-grabbing ${ghost?.id === t.id ? "opacity-40" : ""}`}
               >
-                <p className={`text-sm leading-snug break-words ${s === "done" ? "text-muted line-through" : ""}`}>{t.title}</p>
-                <div className="mt-2 flex items-center gap-2">
-                  {t.priority !== "normal" && <span className={`badge ${PRIORITY[t.priority][1]}`}>{PRIORITY[t.priority][0]}</span>}
-                  {t.due_on && <span className={`text-xs tabular-nums ${s !== "done" && t.due_on < today ? "font-medium text-red" : "text-muted"}`}>{fmtDate(t.due_on)}</span>}
-                  {t.sub && <span className="inline-flex items-center gap-1 text-xs text-muted tabular-nums" title="Subtasks done"><ListChecks className="size-3.5" />{t.sub[0]}/{t.sub[1]}</span>}
-                  {t.board && <span className="truncate text-xs text-muted">{t.board}</span>}
-                {t.assignee && <span className="ml-auto" title={t.assignee.full_name}><Avatar name={t.assignee.full_name} src={t.assignee.avatar_url} size="size-6 text-[10px]" /></span>}
-                </div>
+                <CardBody t={t} done={s === "done"} today={today} />
               </Link>
             ))}
           </section>
@@ -84,7 +144,36 @@ export function Board({ tasks, today, base, columns, spaceId }: { tasks: Card[];
           <button className="btn btn-icon h-9" title="Add column" aria-label="Add column"><Plus /></button>
         </ActionForm>
       )}
+      {ghost && dragged && (
+        <div aria-hidden className="pointer-events-none fixed z-50 w-60 -translate-x-1/2 -translate-y-1/2 rotate-2 rounded-xl border border-text/30 bg-surface p-3 shadow-lg" style={{ left: ghost.x, top: ghost.y }}>
+          <CardBody t={dragged} done={dragged.status === "done"} today={today} />
+        </div>
+      )}
     </div>
+  );
+}
+
+function CardBody({ t, done, today }: { t: Card; done: boolean; today: string }) {
+  return (
+    <>
+      <p className={`text-sm leading-snug break-words ${done ? "text-muted line-through" : ""}`}>{t.title}</p>
+      {!!t.tags?.length && (
+        <div className="mt-2 flex flex-wrap gap-1">{t.tags.slice(0, 3).map((g) => <span key={g} className={`badge ${tagTone(g)}`}>{g}</span>)}{t.tags.length > 3 && <span className="badge">+{t.tags.length - 3}</span>}</div>
+      )}
+      <div className="mt-2 flex items-center gap-2">
+        {t.priority !== "normal" && <span className={`badge ${PRIORITY[t.priority][1]}`}>{PRIORITY[t.priority][0]}</span>}
+        {t.due_on && <span className={`text-xs tabular-nums ${!done && t.due_on < today ? "font-medium text-red" : "text-muted"}`}>{t.start_on ? `${fmtDate(t.start_on)} – ` : ""}{fmtDate(t.due_on)}</span>}
+        {t.sub && <span className="inline-flex items-center gap-1 text-xs text-muted tabular-nums" title="Subtasks done"><ListChecks className="size-3.5" />{t.sub[0]}/{t.sub[1]}</span>}
+        {t.check && <span className="inline-flex items-center gap-1 text-xs text-muted tabular-nums" title="Checklist done"><ListTodo className="size-3.5" />{t.check[0]}/{t.check[1]}</span>}
+        {t.board && <span className="truncate text-xs text-muted">{t.board}</span>}
+        {!!t.assignees.length && (
+          <span className="ml-auto flex -space-x-1.5" title={t.assignees.map((a) => a.full_name).join(", ")}>
+            {t.assignees.slice(0, 3).map((a) => <Avatar key={a.id} name={a.full_name} src={a.avatar_url} size="size-6 text-[10px] ring-2 ring-surface" />)}
+            {t.assignees.length > 3 && <span className="grid size-6 place-items-center rounded-full bg-surface-2 text-[10px] ring-2 ring-surface">+{t.assignees.length - 3}</span>}
+          </span>
+        )}
+      </div>
+    </>
   );
 }
 

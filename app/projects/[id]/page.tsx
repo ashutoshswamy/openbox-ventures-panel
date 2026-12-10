@@ -11,7 +11,7 @@ import { Avatar } from "@/components/avatar";
 import { PersonSelect } from "@/components/person-select";
 import { PageHeader } from "@/components/shell";
 import { addMember, deleteProject, removeMember, updateProject } from "../actions";
-import { TaskViews, ViewTabs, taskCols, type Person, type Row } from "../views";
+import { TaskViews, ViewTabs, taskCols, toRows, type Person } from "../views";
 
 export const metadata = { title: "Project" };
 
@@ -21,19 +21,19 @@ export default async function Project({ params, searchParams }: PageProps<"/proj
   const sp = await searchParams;
   const sb = db();
   const [{ data: project }, { data: members }, { data: rows }] = await Promise.all([
-    sb.from("projects").select("id, name, description, created_by, space_id, owner:employees!projects_created_by_fkey(id, full_name, avatar_url), space:spaces(id, name, created_by, owner:employees!spaces_created_by_fkey(id, full_name, avatar_url), members:space_members(employee:employees(id, full_name, avatar_url)), columns:space_columns(key, name, position))").eq("id", id).maybeSingle(),
+    sb.from("projects").select("id, name, description, created_by, space_id, folder_id, owner:employees!projects_created_by_fkey(id, full_name, avatar_url), space:spaces(id, name, created_by, owner:employees!spaces_created_by_fkey(id, full_name, avatar_url), members:space_members(employee:employees(id, full_name, avatar_url)), columns:space_columns(key, name, position), folders:space_folders(id, name))").eq("id", id).maybeSingle(),
     sb.from("project_members").select("employee:employees(id, full_name, avatar_url)").eq("project_id", id),
     sb.from("tasks").select(taskCols).eq("project_id", id),
   ]);
   if (!project) notFound(); // RLS: not mine
   // entertainment board: the space's people are the team (managed on the Spaces page), the space owner owns it too, columns are the space's
-  const space = project.space as unknown as { id: string; name: string; created_by: string | null; owner: Person | null; members: { employee: Person | null }[]; columns: (Column & { position: number })[] } | null;
+  const space = project.space as unknown as { id: string; name: string; created_by: string | null; owner: Person | null; members: { employee: Person | null }[]; columns: (Column & { position: number })[]; folders: { id: string; name: string }[] } | null;
   const owns = me.role === "admin" || project.created_by === me.id || (!!space && space.created_by === me.id);
   const owner = (space ? space.owner : project.owner) as unknown as Person | null; // null when an admin made it (admins are invisible)
   const team = (space ? space.members : members ?? []).map((m) => m.employee as unknown as Person | null).filter((p): p is Person => !!p);
   const people = [...(owner ? [owner] : []), ...team]; // who tasks can be assigned to
   const columns = space ? [...space.columns].sort((a, b) => a.position - b.position) : DEFAULT_COLUMNS;
-  const all = (rows ?? []) as unknown as Row[];
+  const all = toRows(rows);
 
   // owner picks new members from the people they manage (same scope as the RLS add policy)
   const candidates = owns && !space
@@ -96,6 +96,14 @@ export default async function Project({ params, searchParams }: PageProps<"/proj
                 <input type="hidden" name="id" value={id} />
                 <label className="field">Name<input name="name" required maxLength={120} defaultValue={project.name} className="input" /></label>
                 <label className="field">Description<textarea name="description" maxLength={2000} rows={3} defaultValue={project.description ?? ""} className="input" /></label>
+                {space && (
+                  <label className="field">Folder
+                    <select name="folder_id" defaultValue={project.folder_id ?? ""} className="input">
+                      <option value="">No folder</option>
+                      {space.folders.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+                    </select>
+                  </label>
+                )}
                 <SaveBar />
               </ActionForm>
               <ActionForm action={deleteProject} confirm={`Delete this ${space ? "board" : "project"} and all its tasks? This can't be undone.`} className="mt-4">

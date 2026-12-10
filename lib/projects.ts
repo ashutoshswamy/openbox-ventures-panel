@@ -11,8 +11,10 @@ export const statusName = (cols: Column[], key: string) => cols.find((c) => c.ke
 export const isStatusKey = (v: unknown): v is string => typeof v === "string" && /^[a-z0-9_]{1,40}$/.test(v);
 
 export type Card = {
-  id: string; title: string; status: string; priority: Priority; due_on: string | null; position: number;
-  assignee: { full_name: string; avatar_url: string | null } | null;
+  id: string; title: string; status: string; priority: Priority; start_on?: string | null; due_on: string | null; position: number;
+  assignees: { id: string; full_name: string; avatar_url: string | null }[];
+  tags?: string[];
+  check?: [done: number, total: number]; // checklist, board cards only
   sub?: [done: number, total: number]; // subtasks, board cards only
   board?: string; // board name, in a space's views (tasks from several boards)
 };
@@ -21,3 +23,7 @@ export type Card = {
 const rank = Object.keys(PRIORITY);
 export const byPriority = (a: Card, b: Card) =>
   rank.indexOf(a.priority) - rank.indexOf(b.priority) || (a.due_on ?? "9999").localeCompare(b.due_on ?? "9999");
+
+// Tag chip colour: stable per tag name
+const TONES = ["badge-blue", "badge-green", "badge-amber", "badge-teal", ""] as const; // no red: that means overdue / urgent
+export const tagTone = (tag: string) => TONES[[...tag].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % TONES.length];

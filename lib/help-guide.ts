@@ -48,8 +48,9 @@ Sidebar: Dashboard, Projects, Attendance, Leave, Chat, Directory, Time zones, Re
 ### Projects (/projects)
 - **New project** → name, description → **Create project** (managers, branch heads, HR and admins create projects and add people they manage).
 - "My tasks" lists open tasks assigned to you across projects.
-- Inside a project: board, list or calendar view; filter by assignee ("Assigned to me") and priority; drag tasks to reorder or change status.
-- **Add a task** / **New task**: title, description, status, priority, assignee, due date. One level of subtasks via **Add a subtask**.
+- Inside a project: board, list, calendar or timeline view; filter by assignee ("Assigned to me"), priority and tag; drag tasks to reorder or change status (on a phone: press and hold a card, then drag).
+- **Add a task** / **New task**: title, description, status, priority, assignees (several people), tags, start and due date. Open a task to add a checklist, watch it (you hear about moves and comments), or add one level of subtasks via **Add a subtask**.
+- Entertainment spaces can group boards into folders (sidebar of the space page; a board's folder is in its settings).
 - Comments with file attachments; type @ to mention someone. Each task has an Activity log.
 - **Project settings**: rename, **Add member**, **Delete project**.
 - You get notifications when assigned, mentioned, commented on, when a task is finished, and when tasks are due today or overdue.

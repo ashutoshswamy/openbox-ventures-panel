@@ -26,10 +26,10 @@ export default async function Dashboard() {
     sb.from("leave_balances").select("leave_type_id, name, balance, entitled, used").eq("employee_id", me.id).order("name"),
     sb.from("messages").select("id, body, attachment_path, created_at, channel:channels!inner(announcements)").eq("channel.announcements", true).gt("created_at", seen?.last_read_at ?? "1970-01-01").order("created_at", { ascending: false }).limit(4),
     sb.from("leave_requests").select("id", { count: "exact", head: true }).eq("employee_id", me.id).eq("status", "pending"),
-    sb.from("tasks").select("id, title, due_on, project_id").eq("assignee_id", me.id).neq("status", "done").lte("due_on", today).order("due_on"),
+    sb.from("tasks").select("id, title, due_on, project_id, mine:task_assignees!inner(employee_id)").eq("mine.employee_id", me.id).neq("status", "done").lte("due_on", today).order("due_on"),
     sb.from("holidays").select("name, date, office_id").gte("date", today).lte("date", week).order("date"),
     todaysCelebrations(),
-    sb.from("tasks").select("id", { count: "exact", head: true }).eq("assignee_id", me.id).neq("status", "done"),
+    sb.from("tasks").select("id, mine:task_assignees!inner(employee_id)", { count: "exact", head: true }).eq("mine.employee_id", me.id).neq("status", "done"),
     sb.from("employees").select("joined_on").eq("id", me.id).maybeSingle(),
   ]);
   const daysLeft = (balances ?? []).reduce((n, b) => n + Number(b.balance), 0);

@@ -71,7 +71,7 @@ export async function createBoard(fd: FormData) {
   const me = await requireMe();
   const name = str(fd, "name");
   if (!name) return "Name the board";
-  const { data, error } = await db().from("projects").insert({ name, description: str(fd, "description"), created_by: me.id, space_id: str(fd, "space_id") }).select("id").single();
+  const { data, error } = await db().from("projects").insert({ name, description: str(fd, "description"), created_by: me.id, space_id: str(fd, "space_id"), folder_id: str(fd, "folder_id") }).select("id").single();
   if (error) return error.message;
   done();
   redirect(`/projects/${data.id}`);
@@ -133,7 +133,8 @@ export async function updateProject(fd: FormData) {
   await requireMe();
   const name = str(fd, "name");
   if (!name) return "Name the project";
-  const { data, error } = await db().from("projects").update({ name, description: str(fd, "description") }).eq("id", str(fd, "id")).select("id");
+  // folder_id only comes from a space board's settings (RLS + projects_folder_check keep it in the board's space)
+  const { data, error } = await db().from("projects").update({ name, description: str(fd, "description"), ...(fd.has("folder_id") && { folder_id: str(fd, "folder_id") }) }).eq("id", str(fd, "id")).select("id");
   if (error) return error.message;
   if (!data?.length) return "Only the project owner can change it";
   done();
@@ -169,12 +170,18 @@ export async function addTask(fd: FormData) {
   const me = await requireMe();
   const title = str(fd, "title");
   if (!title) return "Write the task first";
-  const { error } = await db().from("tasks").insert({
+  const sb = db();
+  const { data, error } = await sb.from("tasks").insert({
     project_id: str(fd, "project_id"), parent_id: str(fd, "parent_id"), title, created_by: me.id,
     status: status(fd.get("status")), priority: priority(fd.get("priority")),
-    assignee_id: str(fd, "assignee_id"), due_on: str(fd, "due_on"),
-  });
+    start_on: str(fd, "start_on"), due_on: str(fd, "due_on"),
+  }).select("id").single();
   if (error) return error.message;
+  const assignee = str(fd, "assignee_id");
+  if (assignee) {
+    const { error: e2 } = await sb.from("task_assignees").insert({ task_id: data.id, employee_id: assignee });
+    if (e2) return "Task added, but that person can't be assigned here";
+  }
   done();
 }
 
@@ -185,7 +192,7 @@ export async function updateTask(fd: FormData) {
   const { data, error } = await db().from("tasks").update({
     title, description: str(fd, "description"),
     status: status(fd.get("status")), priority: priority(fd.get("priority")),
-    assignee_id: str(fd, "assignee_id"), due_on: str(fd, "due_on"),
+    start_on: str(fd, "start_on"), due_on: str(fd, "due_on"),
   }).eq("id", str(fd, "id")).select("id");
   if (error) return error.message;
   if (!data?.length) return "This task is no longer on the board";
@@ -200,6 +207,102 @@ export async function moveTask(id: string, to: string, position?: unknown) {
   const { data, error } = await db().from("tasks").update({ status: to, ...at }).eq("id", id).select("id");
   if (error) return error.message;
   if (!data?.length) return "This task is no longer on the board";
+  done();
+}
+
+// ── assignees, watchers, tags, checklist (RLS: anyone on the board; assignees / watchers must be on it too) ──
+
+const failed = (e: { code?: string; message: string } | null, dup: string) => (e ? (e.code === "23505" ? dup : e.code === "23514" || e.code === "42501" ? "Not allowed here" : e.message) : null);
+
+export async function assign(fd: FormData) {
+  await requireMe();
+  const employee_id = str(fd, "employee_id");
+  if (!employee_id) return "Pick a person";
+  const { error } = await db().from("task_assignees").insert({ task_id: str(fd, "task_id"), employee_id });
+  if (error) return failed(error, "Already assigned") ?? undefined;
+  done();
+}
+
+export async function unassign(taskId: string, employeeId: string) {
+  await requireMe();
+  const { error } = await db().from("task_assignees").delete().eq("task_id", taskId).eq("employee_id", employeeId);
+  if (error) return error.message;
+  done();
+}
+
+export async function setWatching(taskId: string, on: boolean) {
+  const me = await requireMe();
+  const sb = db().from("task_watchers");
+  const { error } = on ? await sb.insert({ task_id: taskId, employee_id: me.id }) : await sb.delete().eq("task_id", taskId).eq("employee_id", me.id);
+  if (error && error.code !== "23505") return error.message;
+  done();
+}
+
+export async function addTag(fd: FormData) {
+  await requireMe();
+  const tag = str(fd, "tag")?.toLowerCase().replace(/\s+/g, " ").trim().slice(0, 30);
+  if (!tag) return "Write a tag";
+  const { error } = await db().from("task_tags").insert({ task_id: str(fd, "task_id"), tag });
+  if (error) return failed(error, "Already tagged") ?? undefined;
+  done();
+}
+
+export async function removeTag(taskId: string, tag: string) {
+  await requireMe();
+  const { error } = await db().from("task_tags").delete().eq("task_id", taskId).eq("tag", tag);
+  if (error) return error.message;
+  done();
+}
+
+export async function addCheckItem(fd: FormData) {
+  await requireMe();
+  const body = str(fd, "body");
+  if (!body) return "Write the item";
+  const { error } = await db().from("task_checklist").insert({ task_id: str(fd, "task_id"), body });
+  if (error) return error.message;
+  done();
+}
+
+export async function toggleCheckItem(id: string, on: boolean) {
+  await requireMe();
+  const { error } = await db().from("task_checklist").update({ done: on }).eq("id", id);
+  if (error) return error.message;
+  done();
+}
+
+export async function deleteCheckItem(id: string) {
+  await requireMe();
+  const { error } = await db().from("task_checklist").delete().eq("id", id);
+  if (error) return error.message;
+  done();
+}
+
+// ── folders (space → folder → board; RLS: anyone in the space) ──
+
+export async function createFolder(fd: FormData) {
+  await requireMe();
+  const name = str(fd, "name");
+  if (!name) return "Name the folder";
+  const { error } = await db().from("space_folders").insert({ space_id: str(fd, "space_id"), name });
+  if (error) return error.message;
+  done();
+}
+
+export async function renameFolder(fd: FormData) {
+  await requireMe();
+  const name = str(fd, "name");
+  if (!name) return "Name the folder";
+  const { data, error } = await db().from("space_folders").update({ name }).eq("id", str(fd, "id")).select("id");
+  if (error) return error.message;
+  if (!data?.length) return "This folder is gone";
+  done();
+}
+
+// boards in it stay in the space, outside any folder
+export async function deleteFolder(fd: FormData) {
+  await requireMe();
+  const { error } = await db().from("space_folders").delete().eq("id", str(fd, "id"));
+  if (error) return error.message;
   done();
 }
 

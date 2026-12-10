@@ -258,7 +258,8 @@ assert.equal(await as("u_admin", "update issues set status = 'resolved', admin_n
 // ── projects ──
 const proj = (sub, name) => as(sub, `insert into projects(name, created_by) select '${name}', id from me() returning name`);
 const member = (sub, email) => as(sub, `insert into project_members(project_id, employee_id) select p.id, e.id from projects p, employees e where p.name = 'P1' and e.email = '${email}' returning 1`);
-const task = (sub, assignee) => as(sub, `insert into tasks(project_id, title, created_by, assignee_id) select p.id, 'T', (select id from me()), ${assignee ? `(select id from employees where email = '${assignee}')` : "null"} from projects p where p.name = 'P1' returning title`);
+const task = (sub) => as(sub, `insert into tasks(project_id, title, created_by) select p.id, 'T', (select id from me()) from projects p where p.name = 'P1' returning title`);
+const assign = (sub, email, title = "T") => as(sub, `insert into task_assignees(task_id, employee_id) select t.id, e.id from tasks t, employees e where t.title = '${title}' and t.parent_id is null and e.email = '${email}' returning 1`);
 assert.equal(await proj("u_e1", "E1P"), "ERR", "employees can't create projects");
 assert.equal(await proj("u_mgr", "P1"), "P1", "manager creates");
 assert.equal(await member("u_mgr", "e1@x.com"), "1", "manager adds own team");
@@ -268,8 +269,9 @@ assert.equal(await member("u_e1", "h@x.com"), "ERR", "members can't add members"
 assert.equal(await as("u_e1", "select name from projects"), "P1", "member sees project");
 assert.equal(await as("u_e2", "select count(*) from projects"), "0", "outsider sees nothing");
 assert.equal(await as("u_admin", "select count(*) from projects"), "1", "admin sees all");
-assert.equal(await task("u_e1", "m@x.com"), "T", "member adds task for the owner");
-assert.equal(await task("u_e1", "e2@x.com"), "ERR", "assignee must be on the project");
+assert.equal(await task("u_e1"), "T", "member adds a task");
+assert.equal(await assign("u_e1", "m@x.com"), "1", "member assigns the owner");
+assert.equal(await assign("u_e1", "e2@x.com"), "ERR", "assignee must be on the project");
 assert.equal(await task("u_e2"), "", "outsider can't even see the project");
 assert.equal(await as("u_e1", "update tasks set status = 'done' returning status"), "done", "member moves task");
 assert.equal(await as("u_e1", "update tasks set status = 'nope' returning status"), "ERR", "status checked");
@@ -291,7 +293,9 @@ assert.equal(await as("u_e1", "update tasks set parent_id = null returning title
 await db.exec("reset role; delete from projects where name = 'Other';");
 // triggers: notifications + activity
 const e1 = "(select id from employees where email = 'e1@x.com')";
-assert.equal(await as("u_mgr", `update tasks set assignee_id = ${e1}, status = 'todo' where parent_id is null returning 1`), "1");
+assert.equal(await as("u_mgr", "update tasks set status = 'todo' where parent_id is null returning 1"), "1");
+assert.equal(await assign("u_mgr", "e1@x.com"), "1", "second assignee");
+assert.equal(await as("u_e1", "select count(*) from task_assignees"), "2", "several assignees");
 assert.equal(await as("u_e1", "select count(*) from notifications where body = 'Mgr assigned you \"T\"'"), "1", "assignee notified");
 assert.equal(await as("u_e1", "select count(*) from notifications where body like 'E1 %'"), "0", "never notified of own actions");
 assert.equal(await as("u_e1", "insert into notifications(employee_id, body) select id, 'x' from me() returning 1"), "ERR", "only triggers write notifications");
@@ -675,19 +679,20 @@ assert.equal(await as("u_e2", "select name from projects where space_id is not n
 assert.equal(await as("u_e1", "select count(*) from spaces"), "0");
 assert.equal(await as("u_mgr", "select count(*) from projects where space_id is not null"), "0", "logistics sees no boards");
 assert.equal(await as("u_admin", "select count(*) from spaces"), "1", "admin sees all");
-const btask = (sub, assignee) => as(sub, `insert into tasks(project_id, title, created_by, assignee_id) select p.id, 'BT', (select id from me()), (select id from employees where email = '${assignee}') from projects p where p.name = 'B1' returning title`);
-assert.equal(await btask("u_e2", "ent2@x.com"), "BT", "assign to a space member");
-assert.equal(await btask("u_e2", "e1@x.com"), "ERR", "not to an outsider");
+assert.equal(await as("u_e2", "insert into tasks(project_id, title, created_by) select p.id, 'BT', (select id from me()) from projects p where p.name = 'B1' returning title"), "BT");
+assert.equal(await assign("u_e2", "ent2@x.com", "BT"), "1", "assign to a space member");
+assert.equal(await assign("u_e2", "e1@x.com", "BT"), "ERR", "not to an outsider");
 assert.equal(await as("u_e2", "insert into project_members(project_id, employee_id) select p.id, e.id from projects p, employees e where p.name = 'B1' and e.email = 'ent2@x.com' returning 1"), "ERR", "space boards have no project members");
 assert.equal(await as("u_ent2", "delete from space_members where employee_id = (select id from me()) returning 1"), "1", "member leaves");
 assert.equal(await as("u_ent2", "select count(*) from tasks where title = 'BT'"), "0", "and loses the boards");
+assert.equal(await as("u_e2", "select count(*) from task_assignees a join tasks t on t.id = a.task_id where t.title = 'BT'"), "0", "their assignments go with them");
 // space columns: seeded, shared by the space's boards, custom ones added / renamed / removed when empty
 assert.equal(await as("u_e2", "select string_agg(key, ',' order by position) from space_columns"), "todo,in_progress,review,done");
 assert.equal(await as("u_e1", "select count(*) from space_columns"), "0", "outsiders see none");
 assert.equal(await as("u_e2", "insert into space_columns(space_id, key, name, position) select id, 'c_shoot', 'Shoot', 4 from spaces where name = 'S1' returning key"), "c_shoot");
 assert.equal(await as("u_e2", "insert into space_columns(space_id, key, name, position) select id, 'todo2', 'X', 5 from spaces where name = 'S1' returning key"), "ERR", "custom keys only");
 assert.equal(await as("u_e2", "update space_columns set name = 'Backlog' where key = 'todo' returning name"), "Backlog");
-assert.equal(await as("u_e2", "update tasks set status = 'c_shoot', assignee_id = null where title = 'BT' returning status"), "c_shoot", "move into a custom column");
+assert.equal(await as("u_e2", "update tasks set status = 'c_shoot' where title = 'BT' returning status"), "c_shoot", "move into a custom column");
 assert.equal(await as("u_e2", "update tasks set status = 'nope' where title = 'BT' returning status"), "ERR", "not a column of this space");
 assert.equal(await as("u_e2", "delete from space_columns where key = 'c_shoot' returning 1"), "", "column with tasks stays");
 assert.equal(await as("u_e2", "delete from space_columns where key = 'done' returning 1"), "", "done always exists");
@@ -711,4 +716,28 @@ assert.equal(await as("u_admin", "select string_agg(e.email || ':' || r.late, ',
 assert.equal(await as("u_e2", "select leave_days(id, '2031-06-02', '2031-06-08', false) from me()"), "1", "only their work days count");
 await db.exec(`reset role; update employees set office_id = '00000000-0000-0000-0000-00000000000a' where email = 'm@x.com'; update offices set ent_hours = false where id = '${mumbaiId}';`);
 assert.equal(await as("u_e2", "select (office_for(id)).work_start_eff from me()"), "09:30:00", "switched off: office hours");
+// task extras: watchers, tags, checklist, dates, folders
+const bt = "(select id from tasks where title = 'BT')";
+await db.exec(`reset role; insert into space_members(space_id, employee_id) select s.id, e.id from spaces s, employees e where s.name = 'S1' and e.email = 'ent2@x.com';`);
+assert.equal(await as("u_ent2", `insert into task_watchers(task_id, employee_id) select ${bt}, id from me() returning 1`), "1", "watch a task");
+assert.equal(await as("u_e2", "update tasks set status = 'review' where title = 'BT' returning 1"), "1");
+assert.equal(await as("u_ent2", "select count(*) from notifications where body like '%moved \"BT\"'"), "1", "watchers hear about moves");
+assert.equal(await as("u_e1", `insert into task_watchers(task_id, employee_id) select ${bt}, id from me() returning 1`), "ERR", "outsiders can't watch");
+assert.equal(await as("u_e2", `insert into task_tags(task_id, tag) values (${bt}, 'promo') returning tag`), "promo");
+assert.equal(await as("u_e2", `insert into task_tags(task_id, tag) values (${bt}, 'Promo') returning tag`), "ERR", "tags are lower case");
+assert.equal(await as("u_e1", "select count(*) from task_tags"), "0", "tags: board people only");
+assert.equal(await as("u_ent2", `insert into task_checklist(task_id, body) values (${bt}, 'Book studio') returning body`), "Book studio");
+assert.equal(await as("u_ent2", "update task_checklist set done = true returning done"), "true");
+assert.equal(await as("u_e1", "select count(*) from task_checklist"), "0");
+assert.equal(await as("u_e2", "update tasks set start_on = '2031-01-10', due_on = '2031-01-05' where title = 'BT' returning 1"), "ERR", "start before due");
+assert.equal(await as("u_e2", "update tasks set start_on = '2031-01-01', due_on = '2031-01-05' where title = 'BT' returning 1"), "1");
+assert.match(await as("u_e2", `select string_agg(kind, ',') from task_activity where task_id = ${bt}`), /start/, "start date in the activity");
+assert.equal(await as("u_ent2", "insert into space_folders(space_id, name) select id, 'Shoots' from spaces where name = 'S1' returning name"), "Shoots");
+assert.equal(await as("u_e1", "insert into space_folders(space_id, name) select id, 'X' from spaces returning name"), "", "outsiders see no space");
+assert.equal(await as("u_ent2", "update projects set folder_id = (select id from space_folders where name = 'Shoots') where name = 'B1' returning 1"), "1", "member files a board");
+await db.exec(`reset role; insert into projects(id, name, created_by) select '00000000-0000-0000-0000-0000000000f3', 'L', id from employees where email = 'm@x.com';`);
+assert.equal(await as("u_admin", "update projects set folder_id = (select id from space_folders where name = 'Shoots') where name = 'L' returning 1"), "ERR", "only space boards go in folders");
+await db.exec("reset role; delete from projects where name = 'L';");
+assert.equal(await as("u_ent2", "delete from space_folders where name = 'Shoots' returning 1"), "1");
+assert.equal(await as("u_e2", "select count(*) from projects where name = 'B1' and folder_id is null"), "1", "folder gone, board stays");
 console.log("entertainment checks passed");
