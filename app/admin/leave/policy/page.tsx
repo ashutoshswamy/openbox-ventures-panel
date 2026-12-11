@@ -51,7 +51,7 @@ export default async function LeavePolicy() {
 
   return (
     <>
-    <PageHeader title="Leave policy" sub="Leave types, yearly quotas, holidays. Paid leave: one day per month, no carry forward.">
+    <PageHeader title="Leave policy" sub="Leave types, yearly quotas, holidays. Paid leave: one day per month (two half days allowed), no carry forward.">
       <Link href="/admin/leave" className="btn"><ArrowLeft /> Requests</Link>
     </PageHeader>
     <div className="max-w-5xl space-y-6">

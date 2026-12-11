@@ -47,7 +47,7 @@ export default async function Leave({ searchParams }: PageProps<"/leave">) {
 
   return (
     <>
-      <PageHeader title="Leave" sub={`One paid leave per month, not carried forward. For more, choose LOP or WFH. Weekly offs and holidays are excluded automatically.`} />
+      <PageHeader title="Leave" sub={`1 paid leave day per month (or two half days), not carried forward. For more, choose LOP or WFH. Weekly offs and holidays are excluded automatically.`} />
       <div className="space-y-6">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {balances?.map((b) => (
